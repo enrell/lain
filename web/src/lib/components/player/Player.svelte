@@ -70,6 +70,7 @@
 	import type { WebGLAnime4KRenderer } from '$lib/player/webgl/engine';
 	import { PASSTHROUGH_PASS } from '$lib/player/webgpu/shaders';
 	import { ANIME4K_DOG_X2 } from '$lib/player/webgpu/packs/anime4k';
+	import { bandAspect, lockFor, nextTurn, ORIENTATIONS, orientationOf, shownAspect, TURNS, turnOf, turnStyle, type Orientation, type Turn } from '$lib/player/orientation';
 
 	let {
 		item,
@@ -1019,6 +1020,7 @@
 	}
 
 	function onLoadedMetadata(): void {
+		onVideoResize();
 		const el = video;
 		if (!el || !transcodeReady) return;
 		duration = Number.isFinite(el.duration) ? el.duration + baseOffset : 0;
@@ -1598,6 +1600,42 @@
 		fullscreen = document.fullscreenElement !== null;
 	}
 
+	/*
+	 * How the picture is held (see `orientation.ts`): the screen's way in
+	 * full screen, kept for every video, and the quarter turns a clip filmed
+	 * on its side is shown with, kept for that file. A browser turns its
+	 * screen only in full screen and only where it can; a refusal (a
+	 * desktop, a browser without the API) changes nothing.
+	 */
+	let orient = $state<Orientation>(orientationOf(prefs.get('player.orientation')));
+	let turn = $state<Turn>(0);
+	let videoWidth = $state(0);
+	let videoHeight = $state(0);
+	const shown = $derived(shownAspect(videoWidth, videoHeight, turn));
+	$effect(() => {
+		turn = turnOf(prefs.get(`player.turn.${item.id}`));
+	});
+	function setOrient(next: Orientation): void {
+		orient = next;
+		prefs.set('player.orientation', next);
+	}
+	function setTurn(next: Turn): void {
+		turn = next;
+		prefs.set(`player.turn.${item.id}`, String(next));
+	}
+	function onVideoResize(): void {
+		videoWidth = video?.videoWidth ?? 0;
+		videoHeight = video?.videoHeight ?? 0;
+	}
+	type Lockable = ScreenOrientation & { lock?: (o: string) => Promise<void> };
+	$effect(() => {
+		const screenWay = (typeof screen !== 'undefined' ? screen.orientation : undefined) as Lockable | undefined;
+		if (!screenWay) return;
+		const want = fullscreen ? lockFor(orient, shown) : null;
+		if (want && screenWay.lock) void screenWay.lock(want).catch(() => undefined);
+		else if (fullscreen) screenWay.unlock?.();
+	});
+
 	onMount(() => {
 		document.addEventListener('fullscreenchange', onFullscreenChange);
 		return () => document.removeEventListener('fullscreenchange', onFullscreenChange);
@@ -1731,6 +1769,12 @@
 			case 'f':
 			case 'F':
 				void toggleFullscreen();
+				break;
+			case 'r':
+			case 'R':
+				// A quarter turn clockwise, kept for this file.
+				consume(event);
+				setTurn(nextTurn(turn));
 				break;
 			case 'c':
 			case 'C':
@@ -1914,8 +1958,14 @@
 		</p>
 	</header>
 
-	<!-- Stacked, the picture is a 16:9 band of its own under the top bar (h-12). -->
-	<div class={['letterbox bg-black', stacked ? 'relative mt-12 aspect-video w-full shrink-0' : 'absolute inset-0'].join(' ')}>
+	<!-- Stacked, the picture is a band of its own under the top bar (h-12), in the
+	     picture's shape (a tall clip a tall band, up to most of the screen). The
+	     stage is a size container: a quarter-turned picture is laid out in it swapped. -->
+	<div
+		class={['letterbox bg-black [container-type:size]', stacked ? 'relative mt-12 max-h-[65dvh] w-full shrink-0' : 'absolute inset-0'].join(' ')}
+		style:aspect-ratio={stacked ? String(bandAspect(shown)) : undefined}
+	>
+		<div class="absolute inset-0" style={turnStyle(turn)}>
 		<video
 			bind:this={video}
 			src={streamSrc}
@@ -1935,6 +1985,7 @@
 			onseeked={onSeeked}
 			onended={onEnded}
 			onerror={onMediaError}
+			onresize={onVideoResize}
 		>
 			<!-- No captions are transcribed yet; the element keeps native
 			     accessibility semantics without inventing fake tracks. The key
@@ -1974,6 +2025,7 @@
 		{#if drawCues && cueTrack}
 			<CueOverlay track={cueTrack} video={video} size={subtitleSize} lift={cueLift} />
 		{/if}
+		</div>
 
 	<!-- Buffering -->
 	{#if waiting && !error && !preparingTranscode}
@@ -2161,6 +2213,18 @@
 				{t('player.settings.speed')}
 				<select class="chrome-select" value={rate} onchange={(event) => setRate(Number(event.currentTarget.value))} aria-label={t('player.settings.speedLabel')}>
 					{#each RATES as option (option)}<option value={option}>{option === 1 ? t('player.settings.speedNormal') : t('player.settings.speedRate', { rate: option })}</option>{/each}
+				</select>
+			</label>
+			<label class="chrome-chip">
+				{t('player.settings.screen')}
+				<select class="chrome-select" value={orient} onchange={(event) => setOrient(orientationOf(event.currentTarget.value))} aria-label={t('player.settings.screenLabel')}>
+					{#each ORIENTATIONS as option (option)}<option value={option}>{t(`player.settings.screen_${option}`)}</option>{/each}
+				</select>
+			</label>
+			<label class="chrome-chip">
+				{t('player.settings.turn')}
+				<select class="chrome-select" value={turn} onchange={(event) => setTurn(turnOf(event.currentTarget.value))} aria-label={t('player.settings.turnLabel')}>
+					{#each TURNS as option (option)}<option value={option}>{option === 0 ? t('player.settings.turnNone') : t('player.settings.turnDegrees', { degrees: option })}</option>{/each}
 				</select>
 			</label>
 			<label class="chrome-chip">
@@ -2483,7 +2547,7 @@
 
 <Modal bind:open={keysOpen} title={t('shortcuts.title')}>
 	<dl class="mt-2 grid grid-cols-[auto_1fr] items-center gap-x-5 gap-y-2.5 text-sm">
-		{#each [[['Space', 'K'], t('player.keys.play')], [['←', '→'], t('player.keys.seek', { seconds: 5 })], [['J', 'L'], t('player.keys.seek', { seconds: skipSec })], [['↑', '↓'], t('player.keys.volume')], [['M'], t('player.keys.mute')], [['C'], t('player.keys.subtitles')], [['<', '>'], t('player.keys.speed')], [['F'], t('player.keys.fullscreen')], ...(episodes ? [[['E'], t('player.keys.episodes')] as [string[], string]] : []), ...(next ? [[['Shift', 'N'], t('player.nextEpisode')] as [string[], string]] : []), [['Esc'], t('player.keys.escape')], [['?'], t('shortcuts.help')]] as [keys, what] (what)}
+		{#each [[['Space', 'K'], t('player.keys.play')], [['←', '→'], t('player.keys.seek', { seconds: 5 })], [['J', 'L'], t('player.keys.seek', { seconds: skipSec })], [['↑', '↓'], t('player.keys.volume')], [['M'], t('player.keys.mute')], [['C'], t('player.keys.subtitles')], [['<', '>'], t('player.keys.speed')], [['F'], t('player.keys.fullscreen')], [['R'], t('player.keys.turn')], ...(episodes ? [[['E'], t('player.keys.episodes')] as [string[], string]] : []), ...(next ? [[['Shift', 'N'], t('player.nextEpisode')] as [string[], string]] : []), [['Esc'], t('player.keys.escape')], [['?'], t('shortcuts.help')]] as [keys, what] (what)}
 			<dt class="flex gap-1">{#each keys as key (key)}<kbd>{key}</kbd>{/each}</dt>
 			<dd class="text-muted">{what}</dd>
 		{/each}

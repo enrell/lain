@@ -191,6 +191,17 @@ export function pictureShape(group: SeriesGroup, enrichment: (id: string) => Enr
 }
 
 /**
+ * The shape a title's card takes (each card in its own picture's shape,
+ * TitleGrid and the rails): the picture's as measured once it has loaded,
+ * else `held` (the set's guess, kept so a set does not reshape as its
+ * pictures arrive), else what is known before it loads.
+ */
+export function cardShape(group: SeriesGroup, enrichment: (id: string) => Enrichment | null | undefined, held?: Shape): Shape {
+	const art = posterItem(group, enrichment);
+	return measured.get(art.id) ?? held ?? guessShape(art, enrichment(art.id));
+}
+
+/**
  * How many titles from the start of a set decide its frame: about the
  * first screen. Pictures further down load only when scrolled to, so
  * letting them vote would reshape the whole grid mid-scroll.

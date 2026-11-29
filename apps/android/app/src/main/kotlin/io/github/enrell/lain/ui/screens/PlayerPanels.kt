@@ -150,6 +150,30 @@ internal fun BoxScope.PlaybackPanel(ui: PlayerUi, moves: PlayerMoves, model: Pla
             stringResource(if (ui.fill) R.string.player_fill else R.string.player_fit),
             listOf(stringResource(R.string.player_fit) to !ui.fill, stringResource(R.string.player_fill) to ui.fill),
         ) { i -> ui.fill = i == 1 }
+        // How the screen is held, and the picture turned for a clip filmed on its side.
+        val orients = listOf(
+            PlayerOrientation.Auto to stringResource(R.string.player_orient_auto),
+            PlayerOrientation.Device to stringResource(R.string.player_orient_device),
+            PlayerOrientation.Landscape to stringResource(R.string.player_orient_landscape),
+            PlayerOrientation.Portrait to stringResource(R.string.player_orient_portrait),
+        )
+        PickRow(
+            stringResource(R.string.player_orientation),
+            orients.first { it.first == ui.orient }.second,
+            orients.map { it.second to (it.first == ui.orient) },
+        ) { i ->
+            ui.orient = orients[i].first
+            graph.prefs.playerOrientation = ui.orient.id
+        }
+        val turns = listOf(0, 90, 180, 270)
+        PickRow(
+            stringResource(R.string.player_turn) + " (R)",
+            if (ui.turn == 0) stringResource(R.string.player_turn_none) else "${ui.turn}°",
+            turns.map { (if (it == 0) stringResource(R.string.player_turn_none) else "$it°") to (it == ui.turn) },
+        ) { i ->
+            ui.turn = turns[i]
+            graph.prefs.setTurnOf(model.itemId, ui.turn)
+        }
         PickRow(
             stringResource(R.string.player_speed),
             if (ui.speed == 1f) stringResource(R.string.player_normal) else "${ui.speed}×",

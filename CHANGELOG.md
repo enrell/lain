@@ -129,6 +129,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   and the browser's last choice is only the default for a bare `/library`.
 
 ### Changed
+- **Cards take the shape of their own picture** (D-310): a library, search
+  and favourites grid is one grid again, an upright poster or cover in one
+  column and a wide still across two, instead of two labelled parts
+  ("Posters and covers", "Widescreen"); an upright cover is no longer
+  boxed in a wide frame. Home's rails keep one height, each card as wide
+  as its picture.
+- **The player holds the screen as the picture stands** (D-312): a tall
+  clip plays upright and a wide one on its side, on Android and in full
+  screen in the browser, with no swing to landscape first. Settings ›
+  Screen also offers "as the device is held" (follows the sensor) and
+  always sideways or upright. A clip filmed on its side can be turned by
+  quarters (R, or Settings › Turn), kept for that file. On an upright
+  phone the browser's player band takes the picture's shape.
 - **Web: titles, not files.** Home lists each library's newest titles in
   its own row (a show is one card counting all of its episodes, not a run
   of "Glass Garden · 03" cards), and the mixed Recently added row is gone;
@@ -235,6 +248,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   under way says its page on Continue reading ("Vol 1 · page 4 of 8").
 
 ### Fixed
+- **A renamed file keeps its progress** (D-311): a file renamed so that it
+  reads as another title (`Show 3.mkv` to `Show - 03.mkv`) is recognised by
+  its size on the next scan, instead of leaving the old name behind as a
+  second, missing title holding the progress.
 - **Back never lands in the player**: leaving the player or the reader
   goes back in history to the title page it was opened from (or replaces
   its own entry), the next episode replaces the player instead of

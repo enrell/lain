@@ -39,6 +39,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
@@ -52,9 +54,18 @@ import kotlinx.coroutines.delay
 @OptIn(UnstableApi::class)
 @Composable
 internal fun PlayerPicture(player: ExoPlayer, ui: PlayerUi, pinned: Boolean) {
+    // A turned picture needs a TextureView (a SurfaceView is not drawn turned); the
+    // view is made again when the picture starts or stops being turned.
+    val turned = ui.turn != 0
+    androidx.compose.runtime.key(turned) { PlayerPictureView(player, ui, pinned, turned) }
+}
+
+@OptIn(UnstableApi::class)
+@Composable
+private fun PlayerPictureView(player: ExoPlayer, ui: PlayerUi, pinned: Boolean, turned: Boolean) {
     AndroidView(
         factory = { ctx ->
-            PlayerView(ctx).apply {
+            (if (turned) android.view.LayoutInflater.from(ctx).inflate(R.layout.player_texture, null) as PlayerView else PlayerView(ctx)).apply {
                 layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                 this.player = player
                 // The chrome is the app's own, drawn like the web player's.
@@ -85,8 +96,24 @@ internal fun PlayerPicture(player: ExoPlayer, ui: PlayerUi, pinned: Boolean) {
             // Fill crops the picture to the screen; Fit shows it whole with bars.
             view.resizeMode = if (ui.fill) androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM else androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
         },
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().turned(ui.turn),
     )
+}
+
+/**
+ * Shows the content turned by [turn] degrees clockwise. A quarter turn
+ * lays it out in the screen's size swapped (as tall as the screen is
+ * wide), centred, so the turned picture fits the screen as it would
+ * untouched.
+ */
+private fun Modifier.turned(turn: Int): Modifier {
+    if (turn == 0) return this
+    val quarter = (turn / 90) % 2 != 0
+    val sized = if (!quarter) this else this.layout { m, c ->
+        val p = m.measure(androidx.compose.ui.unit.Constraints.fixed(c.maxHeight, c.maxWidth))
+        layout(c.maxWidth, c.maxHeight) { p.place((c.maxWidth - p.width) / 2, (c.maxHeight - p.height) / 2) }
+    }
+    return sized.graphicsLayer { rotationZ = turn.toFloat() }
 }
 
 /**

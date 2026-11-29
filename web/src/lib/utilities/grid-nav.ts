@@ -69,7 +69,7 @@ export function gridStep(boxes: Box[], from: number, key: string): number | 'out
 export function gridKeys(
 	e: KeyboardEvent,
 	above?: () => HTMLElement | null | undefined,
-	/** The cards, when they are not the grid's children (a grid in parts, see `splitByShape`). */
+	/** The cards, when they are not the grid's children. */
 	cardsOf: (grid: HTMLElement) => HTMLElement[] = (grid) => [...grid.children] as HTMLElement[]
 ): void {
 	if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
@@ -96,7 +96,8 @@ export function gridKeys(
 		return;
 	}
 	// Scrolled by hand so the card's scroll margin (the sticky bars above
-	// the grid) is honoured; focus alone could leave it under them.
+	// the grid) is honoured; focus alone could leave it under them. The
+	// card is scrolled to, not its link: the margin is the cell's.
 	focusable.focus({ preventScroll: true });
-	focusable.scrollIntoView({ block: 'nearest' });
+	target.scrollIntoView({ block: 'nearest' });
 }

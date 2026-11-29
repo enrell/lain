@@ -231,10 +231,11 @@ private fun BarActions(ui: PlayerUi, player: ExoPlayer, next: Item?, onNext: (It
         }
         IconBtn(Ic.Gear, "Settings", { ui.tracksPanel = 0; ui.settings = !ui.settings }, tint = if (ui.settings) l.accent else Color.White)
         if (canPip) IconBtn(Ic.Pip, stringResource(R.string.player_pip), { onPip() }, tint = Color.White)
-        IconBtn(Ic.Maximize, "Fullscreen", {
-            ui.landscape = !ui.landscape
-            activity?.requestedOrientation =
-                if (ui.landscape) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else restOrientation(activity)
+        // Turns the screen the other way and keeps it there (Landscape or Portrait in
+        // Settings, where Auto and Device give the choice back).
+        val sideways = androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        IconBtn(Ic.Maximize, stringResource(if (sideways) R.string.player_turn_upright else R.string.player_turn_sideways), {
+            ui.orient = if (sideways) PlayerOrientation.Portrait else PlayerOrientation.Landscape
             ui.touched++
         }, tint = Color.White)
     }

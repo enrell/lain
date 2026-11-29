@@ -363,6 +363,15 @@
     <string name="player_picture">Picture</string>
     <string name="player_fit">Fit</string>
     <string name="player_fill">Fill the screen</string>
+    <string name="player_orientation">Screen</string>
+    <string name="player_orient_auto">As the picture stands</string>
+    <string name="player_orient_device">As the device is held</string>
+    <string name="player_orient_landscape">Always sideways</string>
+    <string name="player_orient_portrait">Always upright</string>
+    <string name="player_turn">Turn the picture</string>
+    <string name="player_turn_none">Not turned</string>
+    <string name="player_turn_sideways">Turn the screen sideways</string>
+    <string name="player_turn_upright">Turn the screen upright</string>
     <string name="up_next">Up next</string>
     <string name="download_wait_wifi">Waiting for Wi-Fi to download</string>
     <string name="settings_audio_language">Audio language</string>

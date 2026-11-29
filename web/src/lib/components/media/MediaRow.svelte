@@ -7,7 +7,8 @@
 	import ContinueCard from './ContinueCard.svelte';
 	import MediaCard from './MediaCard.svelte';
 	import ShowCard from './ShowCard.svelte';
-	import { RAIL } from './grid';
+	import { cardShape } from '$lib/stores/shapes.svelte';
+	import { RAIL, railWidth } from './grid';
 	import Rail from './Rail.svelte';
 
 	let {
@@ -29,6 +30,7 @@
 		progressMap?: Map<string, Progress> | null;
 		layout?: 'poster' | 'landscape';
 	} = $props();
+	const lookup = (id: string) => enrichmentCache.get(id);
 	const frame = $derived(layout === 'poster' ? ('portrait' as const) : ('landscape' as const));
 </script>
 
@@ -50,11 +52,13 @@
 	     in the one card size of its frame (RAIL), as every rail and grid has it. -->
 	<Rail class={RAIL[frame]}>
 		{#each groups ?? [] as group (group.key)}
-			<div class="w-[var(--card-w)] shrink-0 snap-start">
+			<!-- Each title in its own picture's shape, as tall as the rail's frame. -->
+			{@const shape = cardShape(group, lookup)}
+			<div class="shrink-0 snap-start" style={railWidth(shape)}>
 				{#if group.count > 1}
-					<ShowCard {group} {frame} progressOf={(id) => progressMap?.get(id)} />
+					<ShowCard {group} frame={shape} progressOf={(id) => progressMap?.get(id)} />
 				{:else}
-					<MediaCard single item={group.items[0]} enrichment={enrichmentCache.get(group.items[0].id) ?? null} progress={progressMap?.get(group.items[0].id) ?? null} {frame} />
+					<MediaCard single item={group.items[0]} enrichment={enrichmentCache.get(group.items[0].id) ?? null} progress={progressMap?.get(group.items[0].id) ?? null} frame={shape} />
 				{/if}
 			</div>
 		{/each}
