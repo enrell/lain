@@ -5,6 +5,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-11-28
+
 ### Added
 - **Books** (D-303..D-309): a library type `book` reads EPUB, PDF, MOBI and
   AZW3 (`auto` libraries take them too). EPUBs open in a new reader, paged
