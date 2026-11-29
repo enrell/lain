@@ -40,7 +40,7 @@
 	const groups = $derived(groupItems(items));
 	// The shape of each result's picture, as a library grid has it: guessed
 	// when the answer is drawn, checked once against its first pictures and
-	// held; posters and wide stills are each their own part (TitleGrid).
+	// held; each card then follows its own picture (TitleGrid).
 	let shapes = $state<Map<string, Shape>>(new Map());
 	const shapeOf = (group: SeriesGroup): Shape =>
 		shapes.get(group.key) ?? untrack(() => pictureShape(group, (id) => enrichmentCache.get(id)));

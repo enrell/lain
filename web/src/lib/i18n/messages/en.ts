@@ -1835,13 +1835,6 @@ const en = {
 		partLeft: '{part} · {time} left',
 		partPage: '{part} · page {page} of {pages}',
 		pageOf: 'Page {page} of {pages}',
-		// The parts of a grid whose pictures differ in shape (TitleGrid).
-		partPortrait: 'Posters and covers',
-		partLandscape: 'Widescreen',
-		// Beside a grid's count: the titles in the parts after the first; each goes to its part.
-		countPortrait: { one: '{count} poster or cover', other: '{count} posters and covers' },
-		countLandscape: { one: '{count} in widescreen', other: '{count} in widescreen' },
-		toPart: 'Go to {part}',
 		// The toolbar's sheet: "Sort & filter" where the sort lives in it (a phone), "Filters" where the sort sits beside it.
 		sortAndFilter: 'Sort & filter',
 		filters: 'Filters',
@@ -1996,6 +1989,7 @@ const en = {
 			escape: 'Close a panel, leave full screen',
 			subtitles: 'Subtitles on or off',
 			speed: 'Slower or faster',
+			turn: 'Turn the picture a quarter',
 			// Beside the picture on a wide screen, a drawer over it on a narrower one.
 			episodes: 'Show or hide the episode list'
 		},
@@ -2079,6 +2073,18 @@ const en = {
 			speedLabel: 'Playback speed',
 			speedNormal: 'Normal',
 			speedRate: '{rate}×',
+			// How the screen is held in full screen on a phone or a tablet (see orientation.ts).
+			screen: 'Screen',
+			screenLabel: 'How the screen is held in full screen',
+			screen_auto: 'As the picture stands',
+			screen_device: 'As the device is held',
+			screen_landscape: 'Always sideways',
+			screen_portrait: 'Always upright',
+			// For a clip filmed on its side; kept for that file.
+			turn: 'Turn (R)',
+			turnLabel: 'Turn the picture',
+			turnNone: 'Not turned',
+			turnDegrees: '{degrees}°',
 			skip: 'Skip',
 			skipLabel: 'Skip step',
 			skipAuto: 'Auto ({seconds} s)',

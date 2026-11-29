@@ -219,12 +219,19 @@ fun PlayerScreen(
         bars?.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         bars?.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
         window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        activity?.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         onDispose {
             bars?.show(androidx.core.view.WindowInsetsCompat.Type.systemBars())
             window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             activity?.requestedOrientation = restOrientation(activity)
         }
+    }
+    // The screen's orientation follows the setting and the picture's shape as
+    // shown (see `playerOrientation`): a tall clip plays upright, a wide film on
+    // its side, and nothing is forced before the first frame says which. It
+    // used to turn to landscape for every video, and a tall one swung back.
+    LaunchedEffect(itemId) { ui.turn = graph.prefs.turnOf(itemId) }
+    LaunchedEffect(ui.orient, ui.aspect) {
+        activity?.requestedOrientation = playerOrientation(ui.orient, ui.aspect)
     }
     // Picture in picture: the picture alone in a corner while something else is
     // on screen. Leaving the app while it plays goes there by itself; a video
@@ -232,8 +239,8 @@ fun PlayerScreen(
     val main = activity as? io.github.enrell.lain.MainActivity
     val canPip = remember { context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE) }
     val enterPip = {
-        val v = player.videoSize
-        val ratio = (if (v.width > 0 && v.height > 0) v.width.toFloat() / v.height else 16f / 9f).coerceIn(0.45f, 2.3f)
+        // The picture's shape as shown, turned or not.
+        val ratio = (ui.aspect ?: 16f / 9f).coerceIn(0.45f, 2.3f)
         ui.settings = false
         ui.tracksPanel = 0
         ui.controls = false
@@ -308,11 +315,8 @@ fun PlayerScreen(
             }
 
             override fun onVideoSizeChanged(size: androidx.media3.common.VideoSize) {
-                // A picture that is taller than wide is watched upright.
-                if (size.width > 0 && size.height > size.width && ui.landscape) {
-                    ui.landscape = false
-                    activity?.requestedOrientation = restOrientation(activity)
-                }
+                // The picture's shape, which `playerOrientation` turns the screen to.
+                shownAspect(size.width, size.height, size.pixelWidthHeightRatio, size.unappliedRotationDegrees, 0)?.let { ui.videoAspect = it }
             }
         }
         player.addListener(listener)
@@ -430,6 +434,12 @@ fun PlayerScreen(
                     Key.DirectionRight -> { moves.seekBy(moves.skipMs()); true }
                     Key.B -> {
                         model.burnable().firstOrNull()?.let { model.burnIn(it, player.currentPosition) }
+                        true
+                    }
+                    // R turns the picture a quarter clockwise, kept for this file (Settings has the list).
+                    Key.R -> {
+                        ui.turn = nextTurn(ui.turn)
+                        graph.prefs.setTurnOf(itemId, ui.turn)
                         true
                     }
                     else -> false

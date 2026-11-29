@@ -64,7 +64,17 @@ internal class PlayerUi(prefs: Prefs) {
 
     var controls by mutableStateOf(true)
     var settings by mutableStateOf(false)
-    var landscape by mutableStateOf(true)
+    /** How the screen is held while playing (see [PlayerOrientation]). */
+    var orient by mutableStateOf(PlayerOrientation.of(prefs.playerOrientation))
+
+    /** The quarter turns the picture is shown with (see [shownAspect]). */
+    var turn by mutableStateOf(0)
+
+    /** Width over height of the decoded picture, its rotation flag applied; null before the first frame. */
+    var videoAspect by mutableStateOf<Float?>(null)
+
+    /** The picture's shape as shown, after the viewer's turn. */
+    val aspect: Float? get() = videoAspect?.let { if ((turn / 90) % 2 != 0) 1f / it else it }
 
     // Dragging the seek bar: the fraction under the finger, or null.
     var scrub by mutableStateOf<Float?>(null)

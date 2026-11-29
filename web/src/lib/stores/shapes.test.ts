@@ -3,7 +3,7 @@ import type { CatalogItem, Enrichment } from '$lib/api/types';
 import { groupItems } from '$lib/utilities/grouping';
 import {
 	SAMPLE, STILLS_CAP, frameDecided, frameFor, frameOf, guessShape, knownShape, measure, recordShape, sampleArt, shapeOf, showsOwnStill,
-	splitByShape, stillKey, tallyStill, toldShape, usualStill, pictureShape
+	splitByShape, stillKey, tallyStill, toldShape, usualStill, pictureShape, cardShape
 } from './shapes.svelte';
 
 function item(id: string, title: string, kind = 'video', episode = 0, library = 'lib'): CatalogItem {
@@ -206,5 +206,17 @@ describe('a title in a poster frame', () => {
 	const overlays = new Map([['pf6', art('pf6')]]);
 	it('draws the poster any file of the title has', () => {
 		expect(pictureShape(show, (id) => overlays.get(id) ?? null)).toBe('portrait');
+	});
+
+	it("gives a card its own picture's shape once it has loaded, whatever the set held", () => {
+		// A banner overlay says wide, and the set held it wide: the picture is upright.
+		const [group] = groupItems([item('cs1', 'Upright Banner')]);
+		const lookup = (id: string) => (id === 'cs1' ? banner(id) : null);
+		expect(cardShape(group, lookup, 'landscape')).toBe('landscape');
+		recordShape('cs1', 600, 900);
+		expect(cardShape(group, lookup, 'landscape')).toBe('portrait');
+		// Before any held shape, what is known: a poster stands upright.
+		const [other] = groupItems([item('cs2', 'With Poster')]);
+		expect(cardShape(other, (id) => (id === 'cs2' ? art(id) : null))).toBe('portrait');
 	});
 });

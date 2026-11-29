@@ -194,3 +194,36 @@ first page) through the thumbnail route.
 kind", so it takes the four book formats with the video and comic ones.
 An existing `auto` library imports the books (and PDFs) its folder holds
 on its next scan.
+
+## D-310 — every card in its own picture's shape
+
+2026-11-28 (owner report; replaces the parts of TitleGrid). A grid of
+titles is one grid: an upright poster or cover takes one column, a wide
+still two (the whole row on a phone), in the set's order, as the Android
+app lays them out. Rails keep one height, each card as wide as its own
+picture. A card starts in the shape known before its picture loads and
+takes the measured one once it has: an upright cover was boxed in a wide
+frame when its overlay said "cover" or its library's stills guessed
+wide, and the grid in two labelled parts ("Posters and covers",
+"Widescreen") read as two lists.
+
+## D-311 — a rename that changes the title keeps its id by size
+
+2026-11-28 (D-019). A new location that matches no vanished row by
+logical identity adopts the one vanished row of its library with the
+same size, when exactly one new location and one vanished row share it.
+`Show 3.mkv` renamed `Show - 03.mkv` (a film read as episode 3) used to
+leave the old row missing, as a second title holding the progress. Rows
+that are both present never merge.
+
+## D-312 — the player holds the screen as the picture stands
+
+2026-11-28 (owner report). The player's screen setting has four ways:
+as the picture stands (default: a tall clip upright, a wide one on its
+side, nothing forced before the first frame), as the device is held (the
+sensor, all four ways), always sideways, always upright. A picture can be
+turned by quarters (R, kept per file) for a clip filmed on its side; the
+turn counts in the shape the screen follows. Android asks the activity
+for the orientation; the web player locks the screen in full screen where
+the browser can, and an upright phone's band takes the picture's shape.
+

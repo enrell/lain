@@ -96,6 +96,22 @@ class Prefs(private val sp: SharedPreferences) {
         get() = sp.getFloat("player_speed", 1f)
         set(v) = sp.edit().putFloat("player_speed", v).apply()
 
+    /** How the player holds the screen (`PlayerOrientation`'s id). */
+    var playerOrientation: String
+        get() = sp.getString("player_orientation", "auto") ?: "auto"
+        set(v) = sp.edit().putString("player_orientation", v).apply()
+
+    /**
+     * The quarter turns a file's picture is shown with (0, 90, 180, 270): a
+     * clip filmed on its side stays turned the next time it plays.
+     */
+    fun turnOf(itemId: String): Int = sp.getInt("player_turn:$itemId", 0)
+    fun setTurnOf(itemId: String, turn: Int) {
+        val e = sp.edit()
+        if (turn == 0) e.remove("player_turn:$itemId") else e.putInt("player_turn:$itemId", turn)
+        e.apply()
+    }
+
     /** The player's gestures were explained once. */
     var playerHintSeen: Boolean
         get() = sp.getBoolean("player_hint_seen", false)

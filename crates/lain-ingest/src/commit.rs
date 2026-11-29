@@ -196,6 +196,8 @@ fn reconcile_moves(
     }
 
     let mut migrated = 0;
+    // New locations no row of the same logical identity vanished from.
+    let mut renamed: Vec<usize> = Vec::new();
     for (i, it) in items.iter_mut().enumerate() {
         if settled[i] {
             continue;
@@ -230,7 +232,12 @@ fn reconcile_moves(
                 found = Some(cand);
             }
         }
-        let Some(m) = found else { continue };
+        let Some(m) = found else {
+            if !by_id.contains_key(it.id.as_str()) {
+                renamed.push(i);
+            }
+            continue;
+        };
         let m_loc = location(m).to_string();
         if m_loc != location(it) && !it.aliases.contains(&m_loc) {
             it.aliases.push(m_loc);
@@ -242,8 +249,52 @@ fn reconcile_moves(
         claimed.insert(it.id.clone());
         migrated += 1;
     }
+    migrated += adopt_by_size(items, &renamed, present, &claimed, existing);
     for it in items.iter() {
         present.insert(it.id.clone());
+    }
+    migrated
+}
+
+/// A renamed file whose new name reads as another title (`Show 3.mkv` to
+/// `Show - 03.mkv`: a film called "Show 3" becomes episode 3 of "Show")
+/// is the same file by its bytes: a new location adopts the one vanished
+/// row of the same library with the same size, keeping its id and so its
+/// progress, when exactly one new location and one vanished row have that
+/// size. Without it the old row stayed behind, missing, as a second title
+/// holding the progress, and the file started over under the new one.
+fn adopt_by_size(
+    items: &mut [CatalogItem],
+    renamed: &[usize],
+    present: &mut HashSet<String>,
+    claimed: &HashSet<String>,
+    existing: &[CatalogItem],
+) -> i64 {
+    let mut newcomers: HashMap<i64, Vec<usize>> = HashMap::new();
+    for &i in renamed {
+        if items[i].size > 0 {
+            newcomers.entry(items[i].size).or_default().push(i);
+        }
+    }
+    let mut vanished: HashMap<i64, Vec<&CatalogItem>> = HashMap::new();
+    for row in existing {
+        if row.size > 0 && !present.contains(&row.id) && !claimed.contains(&row.id) {
+            vanished.entry(row.size).or_default().push(row);
+        }
+    }
+    let mut migrated = 0;
+    for (size, at) in newcomers {
+        let ([i], Some([row])) = (at.as_slice(), vanished.get(&size).map(Vec::as_slice)) else { continue };
+        let it = &mut items[*i];
+        let loc = location(row).to_string();
+        if !it.aliases.contains(&loc) {
+            it.aliases.push(loc);
+        }
+        merge_aliases(&mut it.aliases, &row.aliases);
+        trim_aliases(&mut it.aliases);
+        present.remove(&it.id);
+        it.id = row.id.clone();
+        migrated += 1;
     }
     migrated
 }
@@ -338,6 +389,52 @@ mod tests {
         assert_eq!(db.len(), 1);
         assert_eq!(db[0].id, id);
         assert!(db[0].aliases.contains(&"/m/Show 01 renamed.mkv".to_string()));
+    }
+
+    /// An entry with a size, as a walk reads it.
+    fn sized(path: &str, title: &str, ep: i64, size: i64) -> ScanEntry {
+        let mut e = entry(path, title, ep);
+        e.candidate.size = size;
+        e
+    }
+
+    #[test]
+    fn a_rename_that_changes_the_title_keeps_the_id_by_size() {
+        let mut db = Vec::new();
+        let first = vec![sized("/m/Show 3.mkv", "Show 3", 0, 700), sized("/m/Show - 01.mkv", "Show", 1, 500)];
+        let p = plan(&input(first), db.clone(), 10);
+        apply(&mut db, &p);
+        let id = db.iter().find(|i| i.title == "Show 3").unwrap().id.clone();
+        // Renamed so it reads as episode 3 of "Show": a new logical identity.
+        let renamed = vec![sized("/m/Show - 03.mkv", "Show", 3, 700), sized("/m/Show - 01.mkv", "Show", 1, 500)];
+        let p = plan(&input(renamed), db.clone(), 20);
+        assert_eq!((p.out.migrated, p.out.missing), (1, 0));
+        apply(&mut db, &p);
+        assert_eq!(db.len(), 2, "no row left behind as a second title");
+        let it = db.iter().find(|i| i.id == id).unwrap();
+        assert_eq!((it.title.as_str(), it.episode, it.missing), ("Show", 3, false));
+        assert_eq!(it.aliases, vec!["/m/Show 3.mkv".to_string()]);
+    }
+
+    #[test]
+    fn a_size_shared_by_two_files_adopts_nothing() {
+        let mut db = Vec::new();
+        let p =
+            plan(&input(vec![sized("/m/A 2.mkv", "A 2", 0, 700), sized("/m/B 2.mkv", "B 2", 0, 700)]), db.clone(), 10);
+        apply(&mut db, &p);
+        // Both gone, two new names of that size: which is which is not known.
+        let p = plan(
+            &input(vec![sized("/m/A - 02.mkv", "A", 2, 700), sized("/m/B - 02.mkv", "B", 2, 700)]),
+            db.clone(),
+            20,
+        );
+        assert_eq!((p.out.migrated, p.out.missing), (0, 2));
+        // A size of zero (not read) never matches.
+        let mut db = Vec::new();
+        let p = plan(&input(vec![sized("/m/C 2.mkv", "C 2", 0, 0)]), db.clone(), 10);
+        apply(&mut db, &p);
+        let p = plan(&input(vec![sized("/m/C - 02.mkv", "C", 2, 0)]), db.clone(), 20);
+        assert_eq!((p.out.migrated, p.out.missing), (0, 1));
     }
 
     #[test]

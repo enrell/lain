@@ -9,13 +9,13 @@
 	import Skeleton from '$lib/components/primitives/Skeleton.svelte';
 	import { guessFrame, settleFrame } from '$lib/stores/frames';
 	import { enrichmentCache } from '$lib/stores/media-cache.svelte';
-	import type { Shape } from '$lib/stores/shapes.svelte';
+	import { cardShape, type Shape } from '$lib/stores/shapes.svelte';
 	import { listTitles } from '$lib/stores/titles';
 	import type { SeriesGroup } from '$lib/utilities/grouping';
 	import { scrollEdges } from '$lib/utilities/scroll-edges';
 	import { t } from '$lib/i18n';
 	import MediaCard from './MediaCard.svelte';
-	import { RAIL } from './grid';
+	import { RAIL, railWidth } from './grid';
 	import Rail from './Rail.svelte';
 	import ShowCard from './ShowCard.svelte';
 
@@ -132,11 +132,13 @@
 				<!-- Through the gutter to the window's edge, as MediaRow's rails. -->
 				<Rail class={['pt-1', RAIL[frame]].join(' ')}>
 					{#each shelf.groups as group, i (group.key)}
-						<div class="w-[var(--card-w)] shrink-0 snap-start">
+						<!-- Each title in its own picture's shape, as tall as the shelf's frame. -->
+						{@const shape = cardShape(group, (id) => enrichmentCache.get(id))}
+						<div class="shrink-0 snap-start" style={railWidth(shape)}>
 							{#if group.count > 1}
 								<ShowCard
 									{group}
-									{frame}
+									frame={shape}
 									progressOf={(id) => progressMap.get(id)}
 									priority={i < 4}
 								/>
@@ -146,7 +148,7 @@
 									single
 									enrichment={enrichmentCache.get(group.items[0].id) ?? null}
 									progress={progressMap.get(group.items[0].id) ?? null}
-									{frame}
+									frame={shape}
 								/>
 							{/if}
 						</div>
