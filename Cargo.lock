@@ -739,6 +739,7 @@ dependencies = [
  "lain-probe",
  "lain-read",
  "lain-store",
+ "lain-subtitle",
  "libc",
  "serde",
  "serde_json",

@@ -227,3 +227,56 @@ turn counts in the shape the screen follows. Android asks the activity
 for the orientation; the web player locks the screen in full screen where
 the browser can, and an upright phone's band takes the picture's shape.
 
+
+## D-313 — "Recently added" is when a file arrived, kept across scans
+
+2026-11-29 (owner report). A scan wrote every row again with its own time
+as `updated_at`, so after any rescan every title had the same time and
+"Recently added" (the library order, the home rows) fell back to title
+order. A row now keeps its time when a scan finds it again, moved or
+renamed included, and the time is the earlier of the first sighting and
+the file's modification time: that repairs the rows a rescan restamped,
+and counts a file copied with its old time kept as old. The wire name
+stays `updated_at`. The library browser opens newest first; a search's
+results still open by title, and a sort the viewer picks is kept.
+
+## D-314 — ASS subtitles keep their placement as WebVTT cue settings
+
+2026-12-03 (owner report: overlapping subtitles, and lines from an
+earlier moment showing with the current ones, when rendering with the
+server). ffmpeg's ASS-to-WebVTT conversion drops the style and `\pos`
+placement, so a sign meant for a corner and the episode title and the
+dialogue all landed as bottom-centred cues, and a long sign looked like
+a line stuck from the past. Extraction now pulls ASS/SSA out as ASS and
+`lain-subtitle` renders it: style placement becomes cue settings
+(`line`, `position`, `align`), bold and italic survive as tags, the
+`\pos`/`\p1` confusion that lost positioned signs is fixed, and cues are
+shifted into the session's timeline for a seeked start. Simultaneous
+cues are legitimate ASS and are kept; only exact duplicates, vector
+drawings and unreadable syllable piles go. The extraction profile moved
+to `subs-vtt-v4` so cached v3 files are not served. Checked against the
+reported Erai-raws episodes: the title pair stacks in its corner and
+top signs keep their height.
+
+## D-315 — server-rendered effects hide their startup latency four ways
+
+2026-12-03 (owner, "all combined"). Transcoding with a server-side
+Anime4K effect cannot be a stream copy — compressed packets carry no
+frames to shade — so decode, shade and re-encode it is; measured on the
+owner's RTX the shader compute, not the memory copies, is the cost
+(~4x realtime worst case, well ahead of playback), and zero-copy
+CUDA↔Vulkan interop does not run on this ffmpeg build. What the viewer
+perceives is the fixed startup wait, so: (1) hybrid fast-start — a
+plain lane of the same options opens beside the effect session and
+playback starts on it, swapping to the enhanced session in place when it
+opens (same zero-based timeline, the clock never moves); the lane joins
+a matching plain session rather than doubling work, and a failed effect
+session leaves the plain picture playing with a note; (2) pre-warm —
+the item page starts the effect session it can predict (default tracks,
+resume position, no viewer hold) when the policy renders on the server,
+so a play press often joins a session already open; a browse that goes
+nowhere costs a bounded slice of GPU before the idle timeout; (3)
+effect sessions encode 2-second HLS segments instead of 6, cutting the
+first-segment wait measured ~2.4s to ~1.7s; (4) the player polls status
+fast at startup. A Vulkan-decoder build or ffmpeg 8 remains an open,
+small (~7%) further win.

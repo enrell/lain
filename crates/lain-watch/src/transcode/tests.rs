@@ -1013,6 +1013,13 @@ fn a_refresh_of_the_old_ffmpeg_never_answers_for_the_new_one() {
 }
 
 #[test]
+fn a_session_webvtt_starts_where_the_session_starts() {
+    let raw = "WEBVTT\n\n00:01.000 --> 00:03.000\nantes\n\n00:10.000 --> 00:12.000\ndepois\n";
+    assert_eq!(super::session_webvtt(raw, 9.0), "WEBVTT\n\n00:00:01.000 --> 00:00:03.000\ndepois\n");
+    assert_eq!(super::session_webvtt(raw, 0.0), raw);
+}
+
+#[test]
 fn a_webvtt_sidecar_drops_ass_escapes() {
     let raw = "WEBVTT\n\n00:01.000 --> 00:03.000\n\\h\\hEssa escola é enorme.\\N{\\i1}só que não{\\i0} há dúvidas\n\n00:04.000 --> 00:05.000\n{nota} C:\\pasta\n";
     let clean = super::clean_webvtt(raw);
@@ -1024,6 +1031,11 @@ fn a_webvtt_sidecar_drops_ass_escapes() {
     assert_eq!(
         super::clean_webvtt("WEBVTT\n\n00:01.000 --> 00:02.000\nOlá.\n"),
         "WEBVTT\n\n00:01.000 --> 00:02.000\nOlá.\n"
+    );
+    // ffmpeg writes an ASS hard line break as a lone backslash before the newline.
+    assert_eq!(
+        super::clean_webvtt("WEBVTT\n\n00:01.000 --> 00:02.000\nprimeira\\\nsegunda\n"),
+        "WEBVTT\n\n00:01.000 --> 00:02.000\nprimeira\nsegunda\n"
     );
 }
 
