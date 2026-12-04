@@ -498,7 +498,15 @@ async function openTitle(name) {
 		const link = card.parentElement?.querySelector('a[href^="/item/"]');
 		return link ? link.getAttribute('href') : null;
 	})()`);
-	if (!details) return clickText(name);
+	if (!details) {
+		// Cards that link straight to the title leave no player card to
+		// follow; the click is only half the journey — wait for the address
+		// it leads to before the caller reads the page.
+		const href = await evalValue(`([...document.querySelectorAll('a[href^="/item/"]')].find((a) => (a.textContent || '').trim().includes(${JSON.stringify(name)}))?.getAttribute('href')) ?? null`);
+		const clicked = await clickText(name);
+		if (href) await waitFor(`location.pathname === ${JSON.stringify(href)}`, 10000, `the page of ${name}`);
+		return clicked;
+	}
 	await evalValue(`document.querySelector('a[href=${JSON.stringify(details)}]').click()`);
 	await waitFor(`location.pathname === ${JSON.stringify(details)}`, 10000, `the page of ${name}`);
 }
@@ -621,6 +629,10 @@ try {
 		'focus on Add a media library after setup'
 	);
 	console.log('   setup account created and authenticated');
+	// /library opens on its shelves; these flows click titles directly, so
+	// the browser they run in prefers the all-titles grid, as a viewer's
+	// would after picking it once.
+	await evalValue(`localStorage.setItem('lain.library.view', 'all')`);
 
 	step('create and scan libraries');
 	// Add a media library opens Libraries with its Add dialog already open.
