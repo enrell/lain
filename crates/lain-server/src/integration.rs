@@ -223,7 +223,15 @@ fn relative(lib: &Library, path: &str) -> Option<String> {
 /// absolute path, or by root-relative path for a library in a root.
 fn item_id(lib: &Library, rel: &str) -> String {
     let loc = if lib.root.is_empty() {
-        format!("{}/{rel}", lib.path.trim_end_matches('/'))
+        // The scan keys a path library by the walked path, which the OS
+        // joins with its own separator piece by piece; join the same way
+        // or the overlay lands under an id the scan never makes (Windows
+        // walks backslashes, and `dir/rel` never matches `dir\rel`).
+        let mut p = std::path::PathBuf::from(lib.path.trim_end_matches(['/', '\\']));
+        for part in rel.split('/') {
+            p.push(part);
+        }
+        p.to_string_lossy().into_owned()
     } else {
         match lib.root_path.trim_matches('/') {
             "" => rel.to_string(),
