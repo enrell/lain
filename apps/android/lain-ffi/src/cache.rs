@@ -107,10 +107,10 @@ impl Cache {
             Err(e) => eprintln!("lain-ffi: catalog cache: {e}"),
         }
         let art = self.dir.join("art");
-        if art.exists() {
-            if let Err(e) = std::fs::remove_dir_all(&art) {
-                eprintln!("lain-ffi: private art purge {}: {e}", art.display());
-            }
+        if art.exists()
+            && let Err(e) = std::fs::remove_dir_all(&art)
+        {
+            eprintln!("lain-ffi: private art purge {}: {e}", art.display());
         }
         removed
     }

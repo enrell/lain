@@ -451,12 +451,12 @@ mod tests {
 
     #[test]
     fn a_session_asks_for_its_audio_stream() {
-        let s = selection(-4., "720p", None, Some(2));
+        let s = selection(-4., "720p", None, Some(2), "");
         assert_eq!((s.audio_stream, s.quality.as_str(), s.start_sec), (Some(2), "720p", 0.));
         assert_eq!((s.subtitle_stream, s.subtitle_mode.as_str()), (None, ""));
         // On the wire: the field the server reads, and nothing when the server chooses.
         assert_eq!(serde_json::to_value(&s).unwrap()["audio_stream"], 2);
-        let burned = selection(90., "", Some(5), None);
+        let burned = selection(90., "", Some(5), None, "");
         assert_eq!((burned.subtitle_stream, burned.subtitle_mode.as_str()), (Some(5), "burn"));
         assert!(serde_json::to_value(&burned).unwrap().get("audio_stream").is_none());
     }

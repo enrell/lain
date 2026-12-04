@@ -369,17 +369,18 @@ async fn a_transcode_plays_the_audio_asked_for() {
 
     // A pick in the player names the stream, from where the viewer is.
     warm(&patient).await;
-    let picked = core.play_transcoded(ITEM1.into(), 2., String::new(), None, Some(2)).await.unwrap();
+    let picked = core.play_transcoded(ITEM1.into(), 2., String::new(), None, Some(2), String::new()).await.unwrap();
     assert_eq!((picked.audio_stream, picked.offset_sec), (Some(2), 2.));
     hls_head(&picked.url, &head).await;
     assert!((tone(&head) - 660.).abs() < 30., "picked Japanese: {} Hz", tone(&head));
     warm(&patient).await;
-    let back = core.play_transcoded(ITEM1.into(), 2., String::new(), None, Some(1)).await.unwrap();
+    let back = core.play_transcoded(ITEM1.into(), 2., String::new(), None, Some(1), String::new()).await.unwrap();
     hls_head(&back.url, &head).await;
     assert!((tone(&head) - 440.).abs() < 30., "English again: {} Hz", tone(&head));
     // A stream that is not audio is the server's refusal, not a panic.
     warm(&patient).await;
-    let refused = core.play_transcoded(ITEM1.into(), 0., String::new(), None, Some(9)).await.unwrap_err();
+    let refused =
+        core.play_transcoded(ITEM1.into(), 0., String::new(), None, Some(9), String::new()).await.unwrap_err();
     assert!(!matches!(refused, LainError::Internal { .. }), "{refused:?}");
     for s in [plain, japanese, korean, picked, back] {
         core.stop_transcode(ITEM1.into(), s.session).await.ok();
