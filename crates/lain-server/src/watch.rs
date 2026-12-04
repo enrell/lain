@@ -10,10 +10,10 @@
 //! read on that pool (`serve.rs`). Media elements cannot send headers,
 //! so every media route also takes `?token=`.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Weak};
 
 use axum::Router;
 use axum::body::Body;
@@ -437,7 +437,9 @@ fn thumbnail_get(app: &App, w: &WReq, v: &Verified) -> Out {
     let media = Path::new(&it.file_path);
     let still = w.req.query("art").trim() == "still";
     let timed = !w.req.query("t").trim().is_empty();
-    if !timed && let Some(art) = if still { thumbnail::own_still(media) } else { thumbnail::local_cover(media) } {
+    if !timed
+        && let Some(art) = if still { thumbnail::usable_own_still(media) } else { thumbnail::usable_local_cover(media) }
+    {
         let headers = vec![("cache-control", "private, max-age=86400".into())];
         let kind = thumbnail::image_type(&art);
         return file(art, kind, headers, "thumbnail unavailable");
@@ -1148,6 +1150,113 @@ fn play_local(app: &App, w: &WReq, v: &Verified) -> Out {
             };
             Reply::err(status, &e.to_string()).into()
         }
+    }
+}
+
+/// Purges cached black, white, 99%-single-color, or flat thumbnails on disk
+/// and warms local thumbnails (`w=320` for grid cards lacking remote art, and
+/// `w=640` for in-progress continue cards) in the background.
+pub(crate) fn maintain_thumbnails(weak: Weak<App>) {
+    struct Reset(Weak<App>);
+    impl Drop for Reset {
+        fn drop(&mut self) {
+            if let Some(app) = self.0.upgrade() {
+                app.thumb_maintaining.store(false, std::sync::atomic::Ordering::Release);
+            }
+        }
+    }
+    let _reset = Reset(weak.clone());
+
+    let Some(thumbs) = weak.upgrade().map(|a| a.media.thumbnails.clone()) else {
+        return;
+    };
+    let (checked, removed) = thumbs.purge_unusable_cache();
+    if removed > 0 {
+        tracing::info!(checked, removed, "purged unusable cached thumbnails");
+    }
+    if lain_probe::exec::look_path("ffmpeg").is_none() {
+        return;
+    }
+    let work = {
+        let Some(app) = weak.upgrade() else { return };
+        let Ok((out, _)) = app.registry.call_one(crate::catalog::CAP_CATALOG_READ, "list", Value::Null) else {
+            return;
+        };
+        let items: Vec<CatalogItem> = serde_json::from_value(out).unwrap_or_default();
+        if items.is_empty() {
+            return;
+        }
+        let in_progress: HashSet<String> = app
+            .store
+            .read(|tx| {
+                let mut ids = HashSet::new();
+                for (_, raw) in tx.scan_prefix(lain_store::Bucket::Progress, &[])? {
+                    if let Ok(p) = serde_json::from_slice::<lain_api::Progress>(&raw)
+                        && !p.item_id.is_empty()
+                    {
+                        ids.insert(p.item_id);
+                    }
+                }
+                Ok(ids)
+            })
+            .unwrap_or_default();
+
+        let mut overlays: HashMap<String, (bool, bool)> = HashMap::new();
+        for chunk in items.chunks(crate::population::MAX_ENRICH_BATCH) {
+            let ids: Vec<&str> = chunk.iter().map(|it| it.id.as_str()).collect();
+            if let Ok((res, _)) =
+                app.registry.call_one(lain_metadata::CAP_METADATA_ENRICH, "batch", json!({"ids": ids}))
+                && let Some(arr) = res["items"].as_array()
+            {
+                for o in arr {
+                    if let Some(id) = o["item_id"].as_str() {
+                        let has_poster = !o["poster"].as_str().unwrap_or_default().trim().is_empty();
+                        let has_cover = !o["cover"].as_str().unwrap_or_default().trim().is_empty();
+                        overlays.insert(id.to_string(), (has_poster, has_cover));
+                    }
+                }
+            }
+        }
+        (items, in_progress, overlays)
+    };
+
+    let (items, in_progress, overlays) = work;
+    let mut generated = 0usize;
+    for it in items {
+        if weak.upgrade().is_none() {
+            return;
+        }
+        if it.missing || it.file_path.is_empty() || thumbnail::is_still_media(&it.file_path) {
+            continue;
+        }
+        let media = Path::new(&it.file_path);
+        if !std::fs::metadata(media).is_ok_and(|m| m.is_file() && m.len() > 0) {
+            continue;
+        }
+        let (has_poster, has_cover) = overlays.get(&it.id).copied().unwrap_or((false, false));
+        let needs_card = !has_poster
+            && !has_cover
+            && thumbnail::usable_local_cover(media).is_none()
+            && !thumbs.has_cached_pick(&it.file_path, 320);
+        if needs_card {
+            let req = thumbnail::Request { file_path: it.file_path.clone(), time_sec: 0.0, width: 320, pick: true };
+            if thumbs.generate(&req).is_ok() {
+                generated += 1;
+            }
+        }
+        let needs_wide = in_progress.contains(&it.id)
+            && (it.episode > 0 || !has_cover)
+            && thumbnail::usable_own_still(media).is_none()
+            && !thumbs.has_cached_pick(&it.file_path, 640);
+        if needs_wide {
+            let req = thumbnail::Request { file_path: it.file_path.clone(), time_sec: 0.0, width: 640, pick: true };
+            if thumbs.generate(&req).is_ok() {
+                generated += 1;
+            }
+        }
+    }
+    if generated > 0 {
+        tracing::info!(generated, "regenerated local thumbnails");
     }
 }
 

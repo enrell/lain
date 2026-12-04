@@ -423,6 +423,17 @@
     {
      "req": {
       "method": "GET",
+      "path": "/api/items/{{f1}}/sidecars/0?start_sec=0.500",
+      "auth": "bob"
+     },
+     "expect": {
+      "status": 200,
+      "body": "WEBVTT\n\n00:00:00.500 --> 00:00:02.000\nHello\n\n"
+     }
+    },
+    {
+     "req": {
+      "method": "GET",
       "path": "/api/items/{{f1}}/sidecars/2",
       "auth": "query:bob"
      },

@@ -456,9 +456,19 @@ fn files_put(app: &App, req: &Req, _: &lain_auth::Verified) -> Reply {
     }
     // The overlay is keyed by the id the scan will give the file, so it
     // is there whether the scan has seen the file yet or not.
+    let visual_tagger = lib.tagger_model().is_some();
     let mut described = 0;
     for (rel, rec) in &recs {
-        if rec.genres.is_empty() && rec.synopsis.is_empty() {
+        let id = item_id(&lib, rel);
+        let existing = lain_metadata::store::get(&app.store, &id);
+        let genres = if visual_tagger {
+            // Libraries with a visual tagger ignore scraped integration tags
+            // and keep canonical model tags once written.
+            existing.as_ref().map(|e| e.genres.clone()).unwrap_or_default()
+        } else {
+            rec.genres.clone()
+        };
+        if genres.is_empty() && rec.synopsis.is_empty() {
             continue;
         }
         let overlay = MetadataRecord {
@@ -466,11 +476,13 @@ fn files_put(app: &App, req: &Req, _: &lain_auth::Verified) -> Reply {
             remote_id: rel.clone(),
             title: rec.title.clone(),
             year: rec.year,
-            genres: rec.genres.clone(),
+            genres,
             synopsis: rec.synopsis.clone(),
+            poster: existing.as_ref().map(|e| e.poster.clone()).unwrap_or_default(),
+            cover: existing.as_ref().map(|e| e.cover.clone()).unwrap_or_default(),
             ..MetadataRecord::default()
         };
-        if lain_metadata::store::save(&app.store, &item_id(&lib, rel), &overlay, now).is_ok() {
+        if lain_metadata::store::save(&app.store, &id, &overlay, now).is_ok() {
             described += 1;
         }
     }

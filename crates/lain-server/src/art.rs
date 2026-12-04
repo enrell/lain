@@ -47,7 +47,7 @@ pub enum TitleArt {
 /// slot (an episode's still, a frame at a time), which prefers the
 /// overlay's wide cover over its poster; else the poster comes first.
 pub fn title_art(app: &App, v: &Verified, it: &CatalogItem, wide: bool, width: i64) -> TitleArt {
-    if let Some(p) = thumbnail::local_cover(Path::new(&it.file_path)) {
+    if let Some(p) = thumbnail::usable_local_cover(Path::new(&it.file_path)) {
         return TitleArt::File(p);
     }
     let overlays = overlays(app, v, it);

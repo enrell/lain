@@ -107,12 +107,17 @@
 	let now = $state(Math.floor(Date.now() / 1000));
 	let run = 0;
 
-	// Per-browser conveniences: the sort used last and the tile size.
-	let defaultSort = $state<Sort>('title');
+	// Per-browser conveniences: the sort picked last and the tile size. A
+	// library opens newest first, so what a scan just brought in leads; a
+	// search's results open by title. Only a sort the viewer picked is
+	// kept (`order`; the older `sort` was also written by the tile toggle,
+	// which pinned the old default).
+	let defaultSort = $state<Sort>('recent');
+	let pickedSort = false;
 	let dense = $state(false);
 	function savePrefs(): void {
 		try {
-			localStorage.setItem(prefsKey, JSON.stringify({ sort: defaultSort, dense }));
+			localStorage.setItem(prefsKey, JSON.stringify({ order: pickedSort ? defaultSort : undefined, dense }));
 		} catch {
 			/* private window: lasts for this visit */
 		}
@@ -210,9 +215,13 @@
 
 	onMount(() => {
 		if (listed) defaultSort = LISTED;
+		else if (source) defaultSort = 'title';
 		try {
 			const saved = JSON.parse(localStorage.getItem(prefsKey) ?? '{}');
-			if (sortOptions.some((s) => s.value === saved.sort)) defaultSort = saved.sort;
+			if (sortOptions.some((s) => s.value === saved.order)) {
+				defaultSort = saved.order;
+				pickedSort = true;
+			}
 			dense = saved.dense === true;
 		} catch {
 			/* defaults */
@@ -411,6 +420,7 @@
 		// it, then remember it for next time.
 		set({ sort: next });
 		defaultSort = next;
+		pickedSort = true;
 		savePrefs();
 	}
 

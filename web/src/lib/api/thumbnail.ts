@@ -33,6 +33,7 @@ export const thumbnail = {
 		mediaUrl(`/api/items/${encodeURIComponent(id)}/thumbnail`, token, {
 			...(opts.at === undefined ? {} : { t: String(opts.at) }),
 			...(opts.art ? { art: opts.art } : {}),
+			...(opts.at === undefined || opts.at === 'auto' ? { v: '4' } : {}),
 			w: String(opts.width ?? 480)
 		})
 };
