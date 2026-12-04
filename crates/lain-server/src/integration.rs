@@ -646,8 +646,15 @@ mod tests {
 
     #[test]
     fn ids_match_what_a_scan_derives() {
-        let plain = Library { id: "lib-1".into(), path: "/media/anime/".into(), ..Default::default() };
-        assert_eq!(item_id(&plain, "Show/01.mkv"), lain_ingest::commit::item_id("lib-1", "/media/anime/Show/01.mkv"));
+        // A path library's location is the walked path, joined with the
+        // OS separator; the expectation follows the platform the scan
+        // would walk on.
+        #[cfg(windows)]
+        let (dir, walked) = ("C:\\media\\anime\\", "C:\\media\\anime\\Show\\01.mkv");
+        #[cfg(not(windows))]
+        let (dir, walked) = ("/media/anime/", "/media/anime/Show/01.mkv");
+        let plain = Library { id: "lib-1".into(), path: dir.into(), ..Default::default() };
+        assert_eq!(item_id(&plain, "Show/01.mkv"), lain_ingest::commit::item_id("lib-1", walked));
         let rooted = Library {
             id: "lib-2".into(),
             path: "/mnt/v/media/anime".into(),
@@ -656,7 +663,8 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(item_id(&rooted, "Show/01.mkv"), lain_ingest::commit::item_id("lib-2", "anime/Show/01.mkv"));
-        assert_eq!(relative(&plain, "/media/anime/Show/01.mkv").as_deref(), Some("Show/01.mkv"));
+        let walked_show = if cfg!(windows) { "C:\\media\\anime\\Show\\01.mkv" } else { "/media/anime/Show/01.mkv" };
+        assert_eq!(relative(&plain, walked_show).as_deref(), Some("Show/01.mkv"));
         assert_eq!(relative(&plain, "/elsewhere/01.mkv"), None);
     }
 
