@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onDestroy, onMount } from 'svelte';
 	import { page } from '$app/state';
 	import FolderPlus from '@lucide/svelte/icons/folder-plus';
 	import Folder from '@lucide/svelte/icons/folder';
@@ -14,7 +14,9 @@
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import LockIcon from '@lucide/svelte/icons/lock';
 	import LockOpen from '@lucide/svelte/icons/lock-open';
-	import type { Audience, BrowseDir, Library, LibraryRoot, User } from '$lib/api/types';
+	import Play from '@lucide/svelte/icons/play';
+	import Square from '@lucide/svelte/icons/square';
+	import type { Audience, BrowseDir, Library, LibraryRoot, TaggerProfile, TagStatus, User } from '$lib/api/types';
 	import { api } from '$lib/api';
 	import { isHidden, libraryAudience, type LibraryPatch, type Secret, type UnlockInput } from '$lib/api/libraries';
 	import { displayName } from '$lib/profile/mascots';
@@ -57,7 +59,8 @@
 		audience: 'mature' as Audience,
 		members: [] as string[],
 		// D-302: "Fetch metadata online"; off reads .nfo files only.
-		online: true
+		online: true,
+		tagger: 'off' as TaggerProfile
 	});
 	let serverUsers = $state<User[]>([]);
 	// The name follows the folder until the user types one.
@@ -130,10 +133,22 @@
 
 	// Shift+U anywhere on the page: show the private libraries, or lock them.
 	function pageKey(e: KeyboardEvent): void {
-		// Shift+M fetches metadata, Shift+R retries the titles no provider knew (D-302).
-		if ((e.key === 'M' || e.key === 'R') && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !isTypingTarget(e.target)) {
+		// Shift+M fetches metadata, Shift+R retries the titles no provider knew (D-302),
+		// Shift+T starts visual tagging.
+		if ((e.key === 'M' || e.key === 'R' || e.key === 'T') && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !isTypingTarget(e.target)) {
 			if (createOpen || deleteOpen || unlockOpen || confirmOpen || revealOpen || !admin) return;
 			if (e.key === 'R' && !scan.status?.enrich?.skipped) return;
+			if (e.key === 'T') {
+				if (!tagStatus?.available) return;
+				if (tagStatus.state === 'stopping') return;
+				e.preventDefault();
+				if (tagStatus.state === 'running') {
+					void stopTag();
+				} else if (anyTaggerEnabled) {
+					void startTag(false);
+				}
+				return;
+			}
 			e.preventDefault();
 			void startEnrich(e.key === 'R');
 			return;
@@ -217,6 +232,9 @@
 		...(opened.length > 0 || unlockable.length > 0
 			? [{ keys: ['Shift', 'U'], label: t(opened.length > 0 ? 'privateLibrary.lockPrivate' : 'privateLibrary.showPrivate') }]
 			: []),
+		...(admin && tagStatus?.available && (anyTaggerEnabled || tagStatus.state === 'running')
+			? [{ keys: ['Shift', 'T'], label: t(tagStatus.state === 'running' ? 'pageKeys.tagStop' : 'pageKeys.tagStart') }]
+			: []),
 		{ keys: ['E'], label: t('settings.librariesPage.keyEdit') },
 		{ keys: ['Alt', '↑↓'], label: t('settings.librariesPage.keyMove') },
 		{ keys: ['Delete'], label: t('pageKeys.libraryRemove') }
@@ -279,7 +297,7 @@
 		editTarget = null;
 		createOpen = true;
 		formError = null;
-		form = { name: '', type: 'auto', path: '', private: false, audience: 'mature', members: [], online: true };
+		form = { name: '', type: 'auto', path: '', private: false, audience: 'mature', members: [], online: true, tagger: 'off' };
 		nameTouched = false;
 		pathDraft = '';
 		void loadBrowse();
@@ -312,7 +330,8 @@
 			private: !!lib.private,
 			audience: libraryAudience(lib),
 			members: [...(lib.members ?? [])],
-			online: !lib.local_metadata
+			online: !lib.local_metadata,
+			tagger: libraryTagger(lib)
 		};
 		if (serverUsers.length === 0) {
 			api.users
@@ -437,7 +456,79 @@
 		void load();
 		void loadExtras();
 		void scan.watch();
+		void refreshTag();
 	});
+
+	onDestroy(() => {
+		stopTagPoll();
+	});
+
+	let tagStatus = $state<TagStatus | null>(null);
+	let tagTimer: ReturnType<typeof setInterval> | null = null;
+
+	function stopTagPoll(): void {
+		if (tagTimer !== null) {
+			clearInterval(tagTimer);
+			tagTimer = null;
+		}
+	}
+
+	async function refreshTag(): Promise<void> {
+		try {
+			tagStatus = await api.libraries.tagStatus();
+			if (tagStatus.state === 'running' || tagStatus.state === 'stopping') {
+				if (tagTimer === null) tagTimer = setInterval(() => void refreshTag(), 1500);
+			} else {
+				stopTagPoll();
+			}
+		} catch {
+			stopTagPoll();
+		}
+	}
+
+	async function startTag(force: boolean): Promise<void> {
+		try {
+			const res = await api.libraries.tagStart({ force });
+			if (res.queued) toasts.success(t('settings.librariesPage.tagQueued'));
+			await refreshTag();
+			if (tagTimer === null) tagTimer = setInterval(() => void refreshTag(), 1500);
+		} catch (err) {
+			toasts.error(errorMessage(err, t('settings.librariesPage.tagStartFailed')));
+		}
+	}
+
+	async function stopTag(): Promise<void> {
+		try {
+			tagStatus = await api.libraries.tagStop();
+			toasts.info(t('settings.librariesPage.tagStoppedToast'));
+			if (tagStatus.state === 'running' || tagStatus.state === 'stopping') {
+				if (tagTimer === null) tagTimer = setInterval(() => void refreshTag(), 1500);
+			} else {
+				stopTagPoll();
+			}
+		} catch (err) {
+			toasts.error(errorMessage(err, t('settings.librariesPage.tagStopFailed')));
+		}
+	}
+
+	const tagActive = $derived(tagStatus?.state === 'running' || tagStatus?.state === 'stopping');
+	const tagFraction = $derived(
+		tagActive && tagStatus && tagStatus.total > 0 ? Math.min(1, tagStatus.done / tagStatus.total) : null
+	);
+
+	function libraryTagger(lib: Pick<Library, 'tagger'>): TaggerProfile {
+		const v = lib.tagger?.trim().toLowerCase();
+		if (v === 'haruka') return 'haruka';
+		return v && v !== 'off' ? 'joytag' : 'off';
+	}
+
+	const taggerOptions = $derived([
+		{ value: 'off', label: t('settings.librariesPage.taggerOff') },
+		{ value: 'joytag', label: t('settings.librariesPage.taggerJoytag') },
+		{ value: 'haruka', label: t('settings.librariesPage.taggerHaruka') }
+	]);
+
+	const anyTaggerEnabled = $derived(libraries.some((l) => libraryTagger(l) !== 'off'));
 
 	const audienceOptions = $derived([
 		{ value: 'everyone', label: t('settings.librariesPage.audienceEveryone') },
@@ -475,6 +566,7 @@
 		if (roots !== null && form.private !== !!lib.private) patch.private = form.private;
 		if (form.audience !== libraryAudience(lib)) patch.audience = form.audience;
 		if (form.online === !!lib.local_metadata) patch.local_metadata = !form.online;
+		if (form.tagger !== libraryTagger(lib)) patch.tagger = form.tagger;
 		const ownerId = lib.owner || session.user?.id || '';
 		if (roots !== null && form.private && !sameMemberList(form.members, lib.members ?? [], ownerId)) {
 			patch.members = form.members.filter((id) => id && id !== ownerId);
@@ -538,6 +630,7 @@
 			// look its titles up online.
 			const initialPatch: LibraryPatch = {};
 			if (!form.online) initialPatch.local_metadata = true;
+			if (form.tagger !== 'off') initialPatch.tagger = form.tagger;
 			if (form.private) {
 				initialPatch.private = true;
 				if (form.members.length > 0) initialPatch.members = form.members;
@@ -549,7 +642,7 @@
 			// The server's order: a new library goes after the ordered ones.
 			libraries = await ensureLibraries(true).catch(() => [...libraries, lib]);
 			createOpen = false;
-			form = { name: '', type: 'auto', path: '', private: false, audience: 'mature', members: [], online: true };
+			form = { name: '', type: 'auto', path: '', private: false, audience: 'mature', members: [], online: true, tagger: 'off' };
 			if (!scanAfter) {
 				toasts.success(t('scan.libraryAdded', { name: lib.name }));
 				return;
@@ -760,6 +853,102 @@
 					</Button>
 				{/if}
 			</div>
+			{#if admin && (tagStatus?.available || anyTaggerEnabled || tagActive || tagStatus?.state === 'done' || tagStatus?.state === 'stopped' || tagStatus?.state === 'error')}
+				<div id="tagger" class="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-hairline pt-4">
+					{#if tagStatus?.state === 'running' || tagStatus?.state === 'stopping'}
+						<div class="flex min-w-0 flex-1 flex-col">
+							<div class="flex flex-wrap items-center gap-2 text-accent" role="status">
+								<Spinner class="size-4" />
+								<span class="tabular-nums">
+									{#if tagStatus.state === 'stopping'}
+										{t('settings.librariesPage.tagStoppingLine')}
+									{:else if tagStatus.total > 0}
+										{tagStatus.current_library && tagStatus.current_model
+											? t('settings.librariesPage.tagRunningDetail', {
+													done: tagStatus.done,
+													total: tagStatus.total,
+													library: tagStatus.current_library,
+													model: tagStatus.current_model
+												})
+											: t('settings.librariesPage.tagRunning', { done: tagStatus.done, total: tagStatus.total })}
+									{:else}
+										{t('settings.librariesPage.tagStarting')}
+									{/if}
+								</span>
+								{#if tagStatus.device}
+									<Badge tone={tagStatus.device === 'cpu' ? 'warning' : 'accent'}>
+										{tagStatus.device === 'cpu'
+											? t('settings.librariesPage.tagDeviceCpu')
+											: t('settings.librariesPage.tagDeviceCuda')}
+									</Badge>
+								{/if}
+							</div>
+							<div
+								class="mt-2 h-0.5 w-full max-w-md overflow-hidden rounded-full bg-hairline"
+								role="progressbar"
+								aria-label={t('settings.librariesPage.tagStarting')}
+								aria-valuemin={0}
+								aria-valuemax={100}
+								aria-valuenow={tagFraction === null ? undefined : Math.round(tagFraction * 100)}
+							>
+								<div
+									class="h-full bg-accent transition-[width] duration-500 {tagFraction === null ? 'animate-pulse' : ''}"
+									style:width="{tagFraction === null ? 100 : tagFraction * 100}%"
+								></div>
+							</div>
+						</div>
+					{:else if tagStatus?.state === 'error'}
+						<p class="flex-1 text-danger" role="alert">{t('settings.librariesPage.tagFailed', { error: tagStatus.error ?? '' })}</p>
+					{:else if tagStatus?.state === 'stopped'}
+						<p class="flex-1 text-muted">
+							{tagStatus.finished_at
+								? t('settings.librariesPage.tagStopped', { when: formatRelative(tagStatus.finished_at), done: tagStatus.done, total: tagStatus.total })
+								: t('settings.librariesPage.tagStoppedNoTime', { done: tagStatus.done, total: tagStatus.total })}
+							<span class="text-foreground">{t('settings.librariesPage.statTagged', { count: tagStatus.tagged })}</span>
+							{#if tagStatus.skipped}· <span class="text-foreground">{t('settings.librariesPage.statTagSkipped', { count: tagStatus.skipped })}</span>{/if}
+							{#if tagStatus.failed}· <span class="text-warning">{t('settings.librariesPage.statTagFailed', { count: tagStatus.failed })}</span>{/if}
+						</p>
+					{:else if tagStatus?.state === 'done'}
+						<p class="flex-1 text-muted">
+							{t('settings.librariesPage.lastTag', { when: formatRelative(tagStatus.finished_at ?? 0) })}
+							<span class="text-foreground">{t('settings.librariesPage.statTagged', { count: tagStatus.tagged })}</span>
+							{#if tagStatus.skipped}· <span class="text-foreground">{t('settings.librariesPage.statTagSkipped', { count: tagStatus.skipped })}</span>{/if}
+							{#if tagStatus.failed}· <span class="text-warning">{t('settings.librariesPage.statTagFailed', { count: tagStatus.failed })}</span>{/if}
+						</p>
+					{:else if tagStatus && !tagStatus.available}
+						<p class="flex-1 text-muted">{t('settings.librariesPage.tagUnavailable')}</p>
+					{:else}
+						<span class="flex-1 text-muted">{t('settings.librariesPage.taggerHint')}</span>
+					{/if}
+					{#if tagStatus?.available}
+						{#if tagStatus.state === 'running'}
+							<Button size="field" variant="danger" onclick={() => void stopTag()}>
+								<Square class="size-3.5" />
+								{t('settings.librariesPage.tagStop')}
+								<kbd class="ms-1 font-mono text-[10px] opacity-80">Shift+T</kbd>
+							</Button>
+						{:else if tagStatus.state === 'stopping'}
+							<Button size="field" variant="danger" loading disabled>
+								{t('settings.librariesPage.tagStopping')}
+							</Button>
+						{:else}
+							<Button size="field" variant="secondary" disabled={!anyTaggerEnabled} onclick={() => void startTag(true)}>
+								{t('settings.librariesPage.tagForce')}
+							</Button>
+							<Button
+								size="field"
+								variant={tagStatus.state === 'stopped' ? 'primary' : 'tonal'}
+								disabled={!anyTaggerEnabled}
+								onclick={() => void startTag(false)}
+							>
+								<Play class="size-3.5" />
+								{t(tagStatus.state === 'stopped' ? 'settings.librariesPage.tagResume' : 'settings.librariesPage.tagNow')}
+								<kbd class="ms-1 font-mono text-[10px] text-muted">Shift+T</kbd>
+							</Button>
+						{/if}
+					{/if}
+				</div>
+			{/if}
 		</div>
 	</SettingsGroup>
 
@@ -859,6 +1048,9 @@
 								{/if}
 								{#if !isHidden(lib) && libraryAudience(lib) !== 'everyone'}
 									<Badge>{audienceLabel(libraryAudience(lib))}</Badge>
+								{/if}
+								{#if !isHidden(lib) && libraryTagger(lib) !== 'off'}
+									<Badge>{t(libraryTagger(lib) === 'haruka' ? 'settings.librariesPage.taggerBadgeHaruka' : 'settings.librariesPage.taggerBadge')}</Badge>
 								{/if}
 								{#if lib.root && !isHidden(lib)}
 									<Badge>{lib.root}:{lib.root_path || '/'}</Badge>
@@ -1166,6 +1358,10 @@
 				label={t('settings.librariesPage.fetchOnline')}
 				description={form.private ? t('settings.librariesPage.fetchOnlinePrivate') : t('settings.librariesPage.fetchOnlineHint')}
 			/>
+			<div class="space-y-1.5">
+				<Select label={t('settings.librariesPage.tagger')} bind:value={form.tagger} options={taggerOptions} />
+				<p class="text-xs text-muted">{t('settings.librariesPage.taggerHint')}</p>
+			</div>
 		{/if}
 
 		{#if roots !== null && admin}

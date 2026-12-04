@@ -1,0 +1,3219 @@
+{
+  "version": "v4",
+  "max_tags": 18,
+  "model_defaults": {
+    "joytag": {
+      "threshold": 0.4,
+      "strong_threshold": 0.62
+    },
+    "haruka": {
+      "threshold": 0.35,
+      "strong_threshold": 0.55
+    }
+  },
+  "partner_signals": [
+    "sex",
+    "vaginal",
+    "hetero",
+    "anal",
+    "fellatio",
+    "oral",
+    "handjob",
+    "footjob",
+    "paizuri",
+    "thigh_sex",
+    "cunnilingus",
+    "double_penetration",
+    "spitroast",
+    "doggystyle",
+    "sex_from_behind",
+    "cowgirl_position",
+    "reverse_cowgirl_position",
+    "missionary",
+    "mating_press",
+    "standing_sex",
+    "threesome",
+    "ffm_threesome",
+    "mmf_threesome",
+    "group_sex",
+    "orgy",
+    "gangbang",
+    "1boy",
+    "2boys",
+    "multiple_boys",
+    "2girls",
+    "multiple_girls",
+    "yuri",
+    "yaoi",
+    "penis",
+    "69",
+    "sitting_on_face",
+    "breast_sucking",
+    "clothed_sex"
+  ],
+  "mutual_exclusions": [
+    [
+      "Big Breasts",
+      "Small Breasts"
+    ],
+    [
+      "Petite",
+      "Chubby"
+    ],
+    [
+      "Blonde",
+      "Redhead",
+      "Brunette",
+      "Black Hair",
+      "White Hair",
+      "Colorful Hair"
+    ],
+    [
+      "Censored",
+      "Uncensored"
+    ]
+  ],
+  "tags": [
+    {
+      "name": "POV",
+      "category": "framing",
+      "aliases": [
+        "pov",
+        "pov_crotch",
+        "pov_hands",
+        "female_pov"
+      ],
+      "threshold": 0.38,
+      "min_frames": 2,
+      "strong_peak": 0.62,
+      "title_keywords": [
+        "pov",
+        "first person"
+      ]
+    },
+    {
+      "name": "Solo",
+      "category": "framing",
+      "aliases": [
+        "solo"
+      ],
+      "threshold": 0.58,
+      "min_ratio": 0.6,
+      "suppress_on_partner": true
+    },
+    {
+      "name": "Lesbian",
+      "category": "framing",
+      "aliases": [
+        "yuri"
+      ],
+      "threshold": 0.42,
+      "min_frames": 2,
+      "strong_peak": 0.65,
+      "title_keywords": [
+        "lesbian",
+        "lesbica",
+        "yuri"
+      ]
+    },
+    {
+      "name": "Yaoi",
+      "category": "framing",
+      "aliases": [
+        "yaoi"
+      ],
+      "threshold": 0.44,
+      "min_frames": 2,
+      "strong_peak": 0.66,
+      "title_keywords": [
+        "yaoi"
+      ]
+    },
+    {
+      "name": "Threesome",
+      "category": "framing",
+      "aliases": [
+        "threesome",
+        "ffm_threesome",
+        "mmf_threesome"
+      ],
+      "threshold": 0.36,
+      "min_frames": 2,
+      "strong_peak": 0.58,
+      "title_keywords": [
+        "threesome",
+        "ffm",
+        "mmf",
+        "menage"
+      ]
+    },
+    {
+      "name": "Group",
+      "category": "framing",
+      "aliases": [
+        "group_sex",
+        "orgy"
+      ],
+      "threshold": 0.36,
+      "min_frames": 2,
+      "strong_peak": 0.58,
+      "title_keywords": [
+        "orgy",
+        "orgia",
+        "suruba",
+        "group sex"
+      ]
+    },
+    {
+      "name": "Gangbang",
+      "category": "framing",
+      "aliases": [
+        "gangbang"
+      ],
+      "threshold": 0.36,
+      "min_frames": 2,
+      "strong_peak": 0.56,
+      "title_keywords": [
+        "gangbang",
+        "gang bang"
+      ]
+    },
+    {
+      "name": "Femdom",
+      "category": "framing",
+      "aliases": [
+        "femdom",
+        "dominatrix"
+      ],
+      "threshold": 0.38,
+      "min_frames": 2,
+      "strong_peak": 0.58,
+      "title_keywords": [
+        "femdom",
+        "dominatrix"
+      ]
+    },
+    {
+      "name": "Public",
+      "category": "framing",
+      "aliases": [
+        "public_indecency",
+        "public_nudity"
+      ],
+      "threshold": 0.4,
+      "min_frames": 2,
+      "strong_peak": 0.6,
+      "title_keywords": [
+        "public sex",
+        "public nudity"
+      ]
+    },
+    {
+      "name": "Exhibitionism",
+      "category": "framing",
+      "aliases": [
+        "exhibitionism"
+      ],
+      "threshold": 0.4,
+      "min_frames": 2,
+      "strong_peak": 0.6,
+      "title_keywords": [
+        "exhibitionism",
+        "exhibitionist"
+      ]
+    },
+    {
+      "name": "Blowjob",
+      "category": "act",
+      "aliases": [
+        "fellatio",
+        "oral",
+        "after_fellatio",
+        "multiple_fellatio",
+        "licking_penis"
+      ],
+      "threshold": 0.36,
+      "min_frames": 1,
+      "strong_peak": 0.48,
+      "title_keywords": [
+        "blowjob",
+        "blow job",
+        "fellatio",
+        "boquete",
+        "giving head"
+      ]
+    },
+    {
+      "name": "Deepthroat",
+      "category": "act",
+      "aliases": [
+        "deepthroat",
+        "irrumatio"
+      ],
+      "threshold": 0.34,
+      "min_frames": 1,
+      "strong_peak": 0.46,
+      "title_keywords": [
+        "deepthroat",
+        "deep throat",
+        "facefuck",
+        "face fuck"
+      ]
+    },
+    {
+      "name": "Handjob",
+      "category": "act",
+      "aliases": [
+        "handjob",
+        "double_handjob"
+      ],
+      "threshold": 0.38,
+      "min_frames": 1,
+      "strong_peak": 0.52,
+      "title_keywords": [
+        "handjob",
+        "hand job"
+      ]
+    },
+    {
+      "name": "Footjob",
+      "category": "act",
+      "aliases": [
+        "footjob",
+        "two-footed_footjob"
+      ],
+      "threshold": 0.35,
+      "min_frames": 1,
+      "strong_peak": 0.46,
+      "title_keywords": [
+        "footjob",
+        "foot job"
+      ]
+    },
+    {
+      "name": "Titjob",
+      "category": "act",
+      "aliases": [
+        "paizuri",
+        "paizuri_under_clothes"
+      ],
+      "threshold": 0.35,
+      "min_frames": 1,
+      "strong_peak": 0.48,
+      "title_keywords": [
+        "titjob",
+        "tit job",
+        "paizuri",
+        "boobjob",
+        "titty fuck"
+      ]
+    },
+    {
+      "name": "Thighjob",
+      "category": "act",
+      "aliases": [
+        "thigh_sex"
+      ],
+      "threshold": 0.35,
+      "min_frames": 1,
+      "strong_peak": 0.48,
+      "title_keywords": [
+        "thighjob",
+        "thigh job"
+      ]
+    },
+    {
+      "name": "Cunnilingus",
+      "category": "act",
+      "aliases": [
+        "cunnilingus"
+      ],
+      "threshold": 0.36,
+      "min_frames": 1,
+      "strong_peak": 0.5,
+      "title_keywords": [
+        "cunnilingus",
+        "pussy licking"
+      ]
+    },
+    {
+      "name": "Facesitting",
+      "category": "act",
+      "aliases": [
+        "sitting_on_face"
+      ],
+      "threshold": 0.36,
+      "min_frames": 1,
+      "strong_peak": 0.5,
+      "title_keywords": [
+        "facesitting",
+        "face sitting"
+      ]
+    },
+    {
+      "name": "69",
+      "category": "act",
+      "aliases": [
+        "69"
+      ],
+      "threshold": 0.36,
+      "min_frames": 1,
+      "strong_peak": 0.5
+    },
+    {
+      "name": "Kissing",
+      "category": "act",
+      "aliases": [
+        "kiss",
+        "french_kiss"
+      ],
+      "threshold": 0.46,
+      "min_frames": 2,
+      "strong_peak": 0.68
+    },
+    {
+      "name": "Breast Sucking",
+      "category": "act",
+      "aliases": [
+        "breast_sucking"
+      ],
+      "threshold": 0.4,
+      "min_frames": 1,
+      "strong_peak": 0.56
+    },
+    {
+      "name": "Vaginal",
+      "category": "act",
+      "aliases": [
+        "vaginal",
+        "hetero",
+        "sex",
+        "deep_penetration"
+      ],
+      "threshold": 0.42,
+      "min_frames": 2,
+      "strong_peak": 0.62
+    },
+    {
+      "name": "Anal",
+      "category": "act",
+      "aliases": [
+        "anal",
+        "anal_fingering",
+        "anal_object_insertion",
+        "after_anal",
+        "butt_plug",
+        "anal_beads"
+      ],
+      "threshold": 0.36,
+      "min_frames": 1,
+      "strong_peak": 0.5,
+      "title_keywords": [
+        "anal"
+      ]
+    },
+    {
+      "name": "Doggy Style",
+      "category": "act",
+      "aliases": [
+        "doggystyle",
+        "sex_from_behind"
+      ],
+      "threshold": 0.38,
+      "min_frames": 1,
+      "strong_peak": 0.52,
+      "title_keywords": [
+        "doggy",
+        "doggystyle",
+        "doggy style"
+      ]
+    },
+    {
+      "name": "Cowgirl",
+      "category": "act",
+      "aliases": [
+        "cowgirl_position",
+        "squatting_cowgirl_position"
+      ],
+      "threshold": 0.38,
+      "min_frames": 1,
+      "strong_peak": 0.52,
+      "title_keywords": [
+        "cowgirl"
+      ]
+    },
+    {
+      "name": "Reverse Cowgirl",
+      "category": "act",
+      "aliases": [
+        "reverse_cowgirl_position"
+      ],
+      "threshold": 0.38,
+      "min_frames": 1,
+      "strong_peak": 0.52,
+      "title_keywords": [
+        "reverse cowgirl"
+      ]
+    },
+    {
+      "name": "Missionary",
+      "category": "act",
+      "aliases": [
+        "missionary"
+      ],
+      "threshold": 0.38,
+      "min_frames": 1,
+      "strong_peak": 0.52,
+      "title_keywords": [
+        "missionary"
+      ]
+    },
+    {
+      "name": "Mating Press",
+      "category": "act",
+      "aliases": [
+        "mating_press"
+      ],
+      "threshold": 0.36,
+      "min_frames": 1,
+      "strong_peak": 0.5,
+      "title_keywords": [
+        "mating press"
+      ]
+    },
+    {
+      "name": "Standing Sex",
+      "category": "act",
+      "aliases": [
+        "standing_sex",
+        "reverse_suspended_congress",
+        "suspended_congress",
+        "full_nelson"
+      ],
+      "threshold": 0.38,
+      "min_frames": 1,
+      "strong_peak": 0.54
+    },
+    {
+      "name": "Double Penetration",
+      "category": "act",
+      "aliases": [
+        "double_penetration",
+        "spitroast",
+        "double_vaginal",
+        "double_anal"
+      ],
+      "threshold": 0.34,
+      "min_frames": 1,
+      "strong_peak": 0.48,
+      "title_keywords": [
+        "double penetration",
+        "spitroast",
+        "spit roast"
+      ]
+    },
+    {
+      "name": "Clothed Sex",
+      "category": "act",
+      "aliases": [
+        "clothed_sex"
+      ],
+      "threshold": 0.4,
+      "min_frames": 1,
+      "strong_peak": 0.56
+    },
+    {
+      "name": "Masturbation",
+      "category": "act",
+      "aliases": [
+        "masturbation",
+        "female_masturbation",
+        "clothed_masturbation"
+      ],
+      "threshold": 0.38,
+      "min_frames": 2,
+      "strong_peak": 0.56,
+      "title_keywords": [
+        "masturbation",
+        "masturbating",
+        "masturbacao"
+      ]
+    },
+    {
+      "name": "Fingering",
+      "category": "act",
+      "aliases": [
+        "fingering"
+      ],
+      "threshold": 0.38,
+      "min_frames": 1,
+      "strong_peak": 0.54,
+      "title_keywords": [
+        "fingering"
+      ]
+    },
+    {
+      "name": "Sex Toys",
+      "category": "act",
+      "aliases": [
+        "dildo",
+        "vibrator",
+        "sex_toy",
+        "egg_vibrator",
+        "remote_control_vibrator",
+        "vibrator_under_clothes",
+        "butt_plug",
+        "anal_beads"
+      ],
+      "threshold": 0.38,
+      "min_frames": 1,
+      "strong_peak": 0.52,
+      "title_keywords": [
+        "dildo",
+        "vibrator",
+        "butt plug",
+        "sex toy",
+        "sex toys"
+      ]
+    },
+    {
+      "name": "Grinding",
+      "category": "act",
+      "aliases": [
+        "grinding"
+      ],
+      "threshold": 0.4,
+      "min_frames": 1,
+      "strong_peak": 0.56
+    },
+    {
+      "name": "Upskirt",
+      "category": "act",
+      "aliases": [
+        "upskirt",
+        "pantyshot"
+      ],
+      "threshold": 0.42,
+      "min_frames": 2,
+      "strong_peak": 0.62,
+      "title_keywords": [
+        "upskirt"
+      ]
+    },
+    {
+      "name": "Undressing",
+      "category": "act",
+      "aliases": [
+        "undressing",
+        "partially_undressed"
+      ],
+      "threshold": 0.48,
+      "min_frames": 2,
+      "strong_peak": 0.7
+    },
+    {
+      "name": "Creampie",
+      "category": "act",
+      "aliases": [
+        "cum_in_pussy",
+        "cum_in_ass",
+        "cumdrip",
+        "after_vaginal"
+      ],
+      "threshold": 0.36,
+      "min_frames": 1,
+      "strong_peak": 0.5,
+      "title_keywords": [
+        "creampie",
+        "cream pie"
+      ]
+    },
+    {
+      "name": "Facial",
+      "category": "act",
+      "aliases": [
+        "facial"
+      ],
+      "threshold": 0.36,
+      "min_frames": 1,
+      "strong_peak": 0.5,
+      "title_keywords": [
+        "facial"
+      ]
+    },
+    {
+      "name": "Bukkake",
+      "category": "act",
+      "aliases": [
+        "bukkake"
+      ],
+      "threshold": 0.36,
+      "min_frames": 1,
+      "strong_peak": 0.5,
+      "title_keywords": [
+        "bukkake"
+      ]
+    },
+    {
+      "name": "Cum in Mouth",
+      "category": "act",
+      "aliases": [
+        "cum_in_mouth",
+        "cum_on_tongue",
+        "gokkun"
+      ],
+      "threshold": 0.36,
+      "min_frames": 1,
+      "strong_peak": 0.5,
+      "title_keywords": [
+        "cum in mouth",
+        "swallow"
+      ]
+    },
+    {
+      "name": "Cumshot",
+      "category": "act",
+      "aliases": [
+        "cum",
+        "ejaculation",
+        "cum_on_body",
+        "cum_on_breasts",
+        "cum_on_ass",
+        "cum_on_hair",
+        "cum_on_clothes",
+        "cum_pool"
+      ],
+      "threshold": 0.4,
+      "min_frames": 1,
+      "strong_peak": 0.55,
+      "title_keywords": [
+        "cumshot",
+        "cum shot",
+        "gozada"
+      ]
+    },
+    {
+      "name": "Squirting",
+      "category": "act",
+      "aliases": [
+        "female_ejaculation"
+      ],
+      "threshold": 0.36,
+      "min_frames": 1,
+      "strong_peak": 0.5,
+      "title_keywords": [
+        "squirt",
+        "squirting"
+      ]
+    },
+    {
+      "name": "Lactation",
+      "category": "act",
+      "aliases": [
+        "lactation",
+        "milking_machine",
+        "hand_milking"
+      ],
+      "threshold": 0.4,
+      "min_frames": 1,
+      "strong_peak": 0.56,
+      "title_keywords": [
+        "lactation",
+        "lactating",
+        "breast milk"
+      ]
+    },
+    {
+      "name": "Peeing",
+      "category": "act",
+      "aliases": [
+        "peeing",
+        "pee",
+        "peeing_self"
+      ],
+      "threshold": 0.38,
+      "min_frames": 1,
+      "strong_peak": 0.54,
+      "title_keywords": [
+        "peeing",
+        "watersports"
+      ]
+    },
+    {
+      "name": "Condom",
+      "category": "act",
+      "aliases": [
+        "condom",
+        "condom_on_penis",
+        "used_condom",
+        "condom_in_mouth"
+      ],
+      "threshold": 0.4,
+      "min_frames": 1,
+      "strong_peak": 0.56
+    },
+    {
+      "name": "Ahegao",
+      "category": "act",
+      "aliases": [
+        "ahegao",
+        "rolling_eyes",
+        "torogao",
+        "fucked_silly"
+      ],
+      "threshold": 0.36,
+      "min_frames": 1,
+      "strong_peak": 0.5,
+      "title_keywords": [
+        "ahegao"
+      ]
+    },
+    {
+      "name": "Heart Eyes",
+      "category": "act",
+      "aliases": [
+        "heart-shaped_pupils"
+      ],
+      "threshold": 0.4,
+      "min_frames": 1,
+      "strong_peak": 0.56
+    },
+    {
+      "name": "X-Ray",
+      "category": "act",
+      "aliases": [
+        "x-ray",
+        "cross-section"
+      ],
+      "threshold": 0.38,
+      "min_frames": 1,
+      "strong_peak": 0.52,
+      "title_keywords": [
+        "x ray",
+        "xray",
+        "cross section"
+      ]
+    },
+    {
+      "name": "Stomach Bulge",
+      "category": "act",
+      "aliases": [
+        "stomach_bulge"
+      ],
+      "threshold": 0.38,
+      "min_frames": 1,
+      "strong_peak": 0.54,
+      "title_keywords": [
+        "stomach bulge"
+      ]
+    },
+    {
+      "name": "Orgasm",
+      "category": "act",
+      "aliases": [
+        "orgasm",
+        "female_orgasm"
+      ],
+      "threshold": 0.42,
+      "min_frames": 1,
+      "strong_peak": 0.58
+    },
+    {
+      "name": "Bondage",
+      "category": "act",
+      "aliases": [
+        "bondage",
+        "shibari",
+        "shibari_over_clothes",
+        "breast_bondage",
+        "bound",
+        "bound_arms",
+        "bound_legs",
+        "bound_wrists",
+        "handcuffs",
+        "restrained"
+      ],
+      "threshold": 0.38,
+      "min_frames": 2,
+      "strong_peak": 0.56,
+      "title_keywords": [
+        "bondage",
+        "shibari",
+        "tied up",
+        "handcuffs"
+      ]
+    },
+    {
+      "name": "BDSM",
+      "category": "act",
+      "aliases": [
+        "bdsm",
+        "blindfold",
+        "gag",
+        "gagged",
+        "ball_gag",
+        "leash",
+        "spanked",
+        "whip",
+        "strangling"
+      ],
+      "threshold": 0.38,
+      "min_frames": 2,
+      "strong_peak": 0.56,
+      "title_keywords": [
+        "bdsm"
+      ]
+    },
+    {
+      "name": "Sleeping",
+      "category": "act",
+      "aliases": [
+        "sleeping",
+        "sleeping_on_person"
+      ],
+      "threshold": 0.44,
+      "min_frames": 2,
+      "strong_peak": 0.64,
+      "title_keywords": [
+        "sleeping",
+        "sleep sex"
+      ]
+    },
+    {
+      "name": "Mind Control",
+      "category": "act",
+      "aliases": [
+        "mind_control",
+        "hypnosis"
+      ],
+      "threshold": 0.4,
+      "min_frames": 1,
+      "strong_peak": 0.56,
+      "title_keywords": [
+        "mind control",
+        "hypnosis",
+        "hypnotized"
+      ]
+    },
+    {
+      "name": "Non-Consensual",
+      "category": "act",
+      "aliases": [
+        "rape",
+        "imminent_rape",
+        "molestation",
+        "forced"
+      ],
+      "threshold": 0.38,
+      "min_frames": 1,
+      "strong_peak": 0.54
+    },
+    {
+      "name": "Defloration",
+      "category": "act",
+      "aliases": [
+        "defloration"
+      ],
+      "threshold": 0.38,
+      "min_frames": 1,
+      "strong_peak": 0.54
+    },
+    {
+      "name": "Big Breasts",
+      "category": "body",
+      "aliases": [
+        "large_breasts",
+        "huge_breasts",
+        "gigantic_breasts"
+      ],
+      "threshold": 0.48,
+      "min_frames": 3,
+      "min_ratio": 0.35,
+      "title_keywords": [
+        "big tits",
+        "big breasts",
+        "huge tits",
+        "busty",
+        "oppai",
+        "peituda"
+      ]
+    },
+    {
+      "name": "Small Breasts",
+      "category": "body",
+      "aliases": [
+        "small_breasts",
+        "flat_chest"
+      ],
+      "threshold": 0.48,
+      "min_frames": 3,
+      "min_ratio": 0.35,
+      "title_keywords": [
+        "small tits",
+        "flat chest",
+        "pettanko"
+      ]
+    },
+    {
+      "name": "Big Ass",
+      "category": "body",
+      "aliases": [
+        "wide_hips",
+        "thick_thighs",
+        "ass_focus",
+        "curvy"
+      ],
+      "threshold": 0.48,
+      "min_frames": 2,
+      "strong_peak": 0.7,
+      "title_keywords": [
+        "big ass",
+        "pawg",
+        "bubble butt",
+        "rabuda"
+      ]
+    },
+    {
+      "name": "Petite",
+      "category": "body",
+      "aliases": [
+        "petite"
+      ],
+      "threshold": 0.46,
+      "min_frames": 2,
+      "strong_peak": 0.66,
+      "title_keywords": [
+        "petite",
+        "shortstack"
+      ]
+    },
+    {
+      "name": "Chubby",
+      "category": "body",
+      "aliases": [
+        "plump"
+      ],
+      "threshold": 0.46,
+      "min_frames": 2,
+      "strong_peak": 0.66,
+      "title_keywords": [
+        "chubby",
+        "bbw",
+        "gordinha"
+      ]
+    },
+    {
+      "name": "Muscular",
+      "category": "body",
+      "aliases": [
+        "muscular",
+        "muscular_female",
+        "abs"
+      ],
+      "threshold": 0.46,
+      "min_frames": 2,
+      "strong_peak": 0.66,
+      "title_keywords": [
+        "muscular",
+        "muscle girl"
+      ]
+    },
+    {
+      "name": "Mature",
+      "category": "body",
+      "aliases": [
+        "mature_female"
+      ],
+      "threshold": 0.45,
+      "min_frames": 2,
+      "strong_peak": 0.66,
+      "title_keywords": [
+        "milf",
+        "mature",
+        "coroa"
+      ]
+    },
+    {
+      "name": "Tomboy",
+      "category": "body",
+      "aliases": [
+        "tomboy"
+      ],
+      "threshold": 0.46,
+      "min_frames": 2,
+      "strong_peak": 0.66,
+      "title_keywords": [
+        "tomboy"
+      ]
+    },
+    {
+      "name": "Pregnant",
+      "category": "body",
+      "aliases": [
+        "pregnant"
+      ],
+      "threshold": 0.42,
+      "min_frames": 2,
+      "strong_peak": 0.62,
+      "title_keywords": [
+        "pregnant",
+        "gravida"
+      ]
+    },
+    {
+      "name": "Big Penis",
+      "category": "body",
+      "aliases": [
+        "large_penis",
+        "huge_penis"
+      ],
+      "threshold": 0.46,
+      "min_frames": 2,
+      "strong_peak": 0.66
+    },
+    {
+      "name": "Pubic Hair",
+      "category": "body",
+      "aliases": [
+        "pubic_hair",
+        "female_pubic_hair",
+        "hairy"
+      ],
+      "threshold": 0.44,
+      "min_frames": 2,
+      "strong_peak": 0.64,
+      "title_keywords": [
+        "hairy pussy",
+        "pubic hair"
+      ]
+    },
+    {
+      "name": "Blonde",
+      "category": "body",
+      "aliases": [
+        "blonde_hair"
+      ],
+      "threshold": 0.52,
+      "min_frames": 3,
+      "min_ratio": 0.35,
+      "title_keywords": [
+        "blonde",
+        "loira"
+      ]
+    },
+    {
+      "name": "Redhead",
+      "category": "body",
+      "aliases": [
+        "red_hair",
+        "orange_hair"
+      ],
+      "threshold": 0.52,
+      "min_frames": 3,
+      "min_ratio": 0.35,
+      "title_keywords": [
+        "redhead",
+        "ruiva"
+      ]
+    },
+    {
+      "name": "Brunette",
+      "category": "body",
+      "aliases": [
+        "brown_hair"
+      ],
+      "threshold": 0.55,
+      "min_frames": 3,
+      "min_ratio": 0.4,
+      "title_keywords": [
+        "brunette"
+      ]
+    },
+    {
+      "name": "Black Hair",
+      "category": "body",
+      "aliases": [
+        "black_hair"
+      ],
+      "threshold": 0.55,
+      "min_frames": 3,
+      "min_ratio": 0.4
+    },
+    {
+      "name": "White Hair",
+      "category": "body",
+      "aliases": [
+        "white_hair",
+        "grey_hair"
+      ],
+      "threshold": 0.52,
+      "min_frames": 3,
+      "min_ratio": 0.35
+    },
+    {
+      "name": "Colorful Hair",
+      "category": "body",
+      "aliases": [
+        "pink_hair",
+        "blue_hair",
+        "purple_hair",
+        "green_hair"
+      ],
+      "threshold": 0.52,
+      "min_frames": 3,
+      "min_ratio": 0.35
+    },
+    {
+      "name": "Short Hair",
+      "category": "body",
+      "aliases": [
+        "short_hair",
+        "very_short_hair"
+      ],
+      "threshold": 0.54,
+      "min_frames": 3,
+      "min_ratio": 0.4
+    },
+    {
+      "name": "Twintails",
+      "category": "body",
+      "aliases": [
+        "twintails",
+        "low_twintails",
+        "short_twintails"
+      ],
+      "threshold": 0.48,
+      "min_frames": 2,
+      "strong_peak": 0.68
+    },
+    {
+      "name": "Ponytail",
+      "category": "body",
+      "aliases": [
+        "ponytail",
+        "high_ponytail",
+        "side_ponytail"
+      ],
+      "threshold": 0.48,
+      "min_frames": 2,
+      "strong_peak": 0.68
+    },
+    {
+      "name": "Braids",
+      "category": "body",
+      "aliases": [
+        "braid",
+        "twin_braids",
+        "single_braid"
+      ],
+      "threshold": 0.48,
+      "min_frames": 2,
+      "strong_peak": 0.68
+    },
+    {
+      "name": "Dark Skin",
+      "category": "body",
+      "aliases": [
+        "dark_skin",
+        "very_dark_skin",
+        "dark-skinned_female"
+      ],
+      "threshold": 0.46,
+      "min_frames": 3,
+      "min_ratio": 0.35,
+      "title_keywords": [
+        "ebony",
+        "dark skin",
+        "dark skinned"
+      ]
+    },
+    {
+      "name": "Tanlines",
+      "category": "body",
+      "aliases": [
+        "tan",
+        "tanlines"
+      ],
+      "threshold": 0.46,
+      "min_frames": 2,
+      "strong_peak": 0.66,
+      "title_keywords": [
+        "tanlines",
+        "tan lines"
+      ]
+    },
+    {
+      "name": "Gyaru",
+      "category": "body",
+      "aliases": [
+        "gyaru"
+      ],
+      "threshold": 0.44,
+      "min_frames": 2,
+      "strong_peak": 0.64,
+      "title_keywords": [
+        "gyaru"
+      ]
+    },
+    {
+      "name": "Freckles",
+      "category": "body",
+      "aliases": [
+        "freckles"
+      ],
+      "threshold": 0.46,
+      "min_frames": 2,
+      "strong_peak": 0.66
+    },
+    {
+      "name": "Glasses",
+      "category": "body",
+      "aliases": [
+        "glasses",
+        "sunglasses"
+      ],
+      "threshold": 0.5,
+      "min_frames": 2,
+      "strong_peak": 0.72,
+      "title_keywords": [
+        "glasses",
+        "megane"
+      ]
+    },
+    {
+      "name": "Tattoo",
+      "category": "body",
+      "aliases": [
+        "tattoo",
+        "arm_tattoo",
+        "breast_tattoo",
+        "chest_tattoo",
+        "leg_tattoo",
+        "facial_tattoo",
+        "pubic_tattoo",
+        "stomach_tattoo",
+        "shoulder_tattoo"
+      ],
+      "threshold": 0.44,
+      "min_frames": 2,
+      "strong_peak": 0.65,
+      "title_keywords": [
+        "tattoo",
+        "tattooed",
+        "tatuada"
+      ]
+    },
+    {
+      "name": "Piercing",
+      "category": "body",
+      "aliases": [
+        "piercing",
+        "nipple_piercing",
+        "navel_piercing",
+        "tongue_piercing",
+        "lip_piercing",
+        "nose_piercing"
+      ],
+      "threshold": 0.44,
+      "min_frames": 2,
+      "strong_peak": 0.66,
+      "title_keywords": [
+        "piercing",
+        "pierced"
+      ]
+    },
+    {
+      "name": "Oiled",
+      "category": "body",
+      "aliases": [
+        "shiny_skin",
+        "lotion"
+      ],
+      "threshold": 0.46,
+      "min_frames": 2,
+      "strong_peak": 0.68,
+      "title_keywords": [
+        "oiled",
+        "oil massage"
+      ]
+    },
+    {
+      "name": "Wet",
+      "category": "body",
+      "aliases": [
+        "wet",
+        "wet_clothes"
+      ],
+      "threshold": 0.46,
+      "min_frames": 2,
+      "strong_peak": 0.68
+    },
+    {
+      "name": "Feet",
+      "category": "body",
+      "aliases": [
+        "foot_focus",
+        "soles",
+        "toes"
+      ],
+      "threshold": 0.45,
+      "min_frames": 2,
+      "strong_peak": 0.66,
+      "title_keywords": [
+        "foot fetish"
+      ]
+    },
+    {
+      "name": "Cosplay",
+      "category": "outfit",
+      "aliases": [
+        "cosplay",
+        "cosplay_photo"
+      ],
+      "threshold": 0.42,
+      "suffixes": [
+        "_(cosplay)"
+      ],
+      "min_frames": 2,
+      "strong_peak": 0.6,
+      "title_keywords": [
+        "cosplay"
+      ]
+    },
+    {
+      "name": "Lingerie",
+      "category": "outfit",
+      "aliases": [
+        "lingerie",
+        "garter_straps",
+        "garter_belt",
+        "corset",
+        "bodystocking",
+        "cat_lingerie"
+      ],
+      "threshold": 0.44,
+      "min_frames": 2,
+      "strong_peak": 0.65,
+      "title_keywords": [
+        "lingerie"
+      ]
+    },
+    {
+      "name": "Fishnets",
+      "category": "outfit",
+      "aliases": [
+        "fishnets"
+      ],
+      "threshold": 0.44,
+      "min_frames": 2,
+      "strong_peak": 0.64,
+      "title_keywords": [
+        "fishnets",
+        "fishnet"
+      ]
+    },
+    {
+      "name": "Underwear",
+      "category": "outfit",
+      "aliases": [
+        "underwear",
+        "panties",
+        "bra",
+        "panties_aside",
+        "cameltoe"
+      ],
+      "threshold": 0.5,
+      "min_frames": 2,
+      "strong_peak": 0.72
+    },
+    {
+      "name": "Stockings",
+      "category": "outfit",
+      "aliases": [
+        "thighhighs",
+        "kneehighs",
+        "zettai_ryouiki"
+      ],
+      "threshold": 0.46,
+      "min_frames": 2,
+      "strong_peak": 0.68,
+      "title_keywords": [
+        "stockings",
+        "thighhighs",
+        "thigh highs"
+      ]
+    },
+    {
+      "name": "Pantyhose",
+      "category": "outfit",
+      "aliases": [
+        "pantyhose",
+        "thighband_pantyhose"
+      ],
+      "threshold": 0.46,
+      "min_frames": 2,
+      "strong_peak": 0.68,
+      "title_keywords": [
+        "pantyhose",
+        "meia calca"
+      ]
+    },
+    {
+      "name": "School Uniform",
+      "category": "outfit",
+      "aliases": [
+        "school_uniform",
+        "serafuku",
+        "black_serafuku",
+        "sailor_collar"
+      ],
+      "threshold": 0.44,
+      "min_frames": 2,
+      "strong_peak": 0.65,
+      "title_keywords": [
+        "schoolgirl",
+        "school girl",
+        "school uniform",
+        "colegial"
+      ]
+    },
+    {
+      "name": "Gym Uniform",
+      "category": "outfit",
+      "aliases": [
+        "gym_uniform",
+        "gym_shorts",
+        "buruma"
+      ],
+      "threshold": 0.44,
+      "min_frames": 2,
+      "strong_peak": 0.64,
+      "title_keywords": [
+        "gym uniform",
+        "buruma"
+      ]
+    },
+    {
+      "name": "School Swimsuit",
+      "category": "outfit",
+      "aliases": [
+        "school_swimsuit",
+        "competition_swimsuit"
+      ],
+      "threshold": 0.44,
+      "min_frames": 2,
+      "strong_peak": 0.64,
+      "title_keywords": [
+        "school swimsuit",
+        "sukumizu"
+      ]
+    },
+    {
+      "name": "Bikini",
+      "category": "outfit",
+      "aliases": [
+        "bikini",
+        "micro_bikini",
+        "string_bikini",
+        "side-tie_bikini"
+      ],
+      "threshold": 0.44,
+      "min_frames": 2,
+      "strong_peak": 0.64,
+      "title_keywords": [
+        "bikini",
+        "biquini"
+      ]
+    },
+    {
+      "name": "Swimsuit",
+      "category": "outfit",
+      "aliases": [
+        "swimsuit",
+        "one-piece_swimsuit",
+        "highleg_swimsuit",
+        "slingshot_swimsuit"
+      ],
+      "threshold": 0.44,
+      "min_frames": 2,
+      "strong_peak": 0.64,
+      "title_keywords": [
+        "swimsuit"
+      ]
+    },
+    {
+      "name": "Maid",
+      "category": "outfit",
+      "aliases": [
+        "maid",
+        "maid_headdress",
+        "maid_apron"
+      ],
+      "threshold": 0.42,
+      "min_frames": 2,
+      "strong_peak": 0.62,
+      "title_keywords": [
+        "maid",
+        "empregada"
+      ]
+    },
+    {
+      "name": "Nurse",
+      "category": "outfit",
+      "aliases": [
+        "nurse",
+        "nurse_cap"
+      ],
+      "threshold": 0.42,
+      "min_frames": 2,
+      "strong_peak": 0.62,
+      "title_keywords": [
+        "nurse",
+        "enfermeira"
+      ]
+    },
+    {
+      "name": "Nun",
+      "category": "outfit",
+      "aliases": [
+        "nun"
+      ],
+      "threshold": 0.42,
+      "min_frames": 2,
+      "strong_peak": 0.62,
+      "title_keywords": [
+        "nun",
+        "freira"
+      ]
+    },
+    {
+      "name": "Office",
+      "category": "outfit",
+      "aliases": [
+        "office_lady",
+        "business_suit",
+        "pencil_skirt"
+      ],
+      "threshold": 0.44,
+      "min_frames": 2,
+      "strong_peak": 0.64,
+      "title_keywords": [
+        "office lady",
+        "secretary"
+      ]
+    },
+    {
+      "name": "Police",
+      "category": "outfit",
+      "aliases": [
+        "police",
+        "police_uniform",
+        "policewoman"
+      ],
+      "threshold": 0.42,
+      "min_frames": 2,
+      "strong_peak": 0.62,
+      "title_keywords": [
+        "policewoman",
+        "police officer"
+      ]
+    },
+    {
+      "name": "Military",
+      "category": "outfit",
+      "aliases": [
+        "military",
+        "military_uniform"
+      ],
+      "threshold": 0.44,
+      "min_frames": 2,
+      "strong_peak": 0.64,
+      "title_keywords": [
+        "military"
+      ]
+    },
+    {
+      "name": "Cheerleader",
+      "category": "outfit",
+      "aliases": [
+        "cheerleader",
+        "pom_pom_(cheerleading)"
+      ],
+      "threshold": 0.42,
+      "min_frames": 2,
+      "strong_peak": 0.62,
+      "title_keywords": [
+        "cheerleader"
+      ]
+    },
+    {
+      "name": "Teacher",
+      "category": "outfit",
+      "aliases": [
+        "teacher"
+      ],
+      "threshold": 0.44,
+      "min_frames": 2,
+      "strong_peak": 0.64,
+      "title_keywords": [
+        "teacher",
+        "sensei",
+        "professora"
+      ]
+    },
+    {
+      "name": "Waitress",
+      "category": "outfit",
+      "aliases": [
+        "waitress"
+      ],
+      "threshold": 0.44,
+      "min_frames": 2,
+      "strong_peak": 0.64,
+      "title_keywords": [
+        "waitress"
+      ]
+    },
+    {
+      "name": "Idol",
+      "category": "outfit",
+      "aliases": [
+        "idol"
+      ],
+      "threshold": 0.44,
+      "min_frames": 2,
+      "strong_peak": 0.64
+    },
+    {
+      "name": "Bunny Girl",
+      "category": "outfit",
+      "aliases": [
+        "playboy_bunny",
+        "rabbit_ears",
+        "rabbit_girl",
+        "reverse_bunnysuit"
+      ],
+      "threshold": 0.44,
+      "min_frames": 2,
+      "strong_peak": 0.64,
+      "title_keywords": [
+        "bunny girl",
+        "bunnygirl",
+        "playboy bunny"
+      ]
+    },
+    {
+      "name": "Bodysuit",
+      "category": "outfit",
+      "aliases": [
+        "bodysuit",
+        "plugsuit"
+      ],
+      "threshold": 0.44,
+      "min_frames": 2,
+      "strong_peak": 0.64,
+      "title_keywords": [
+        "bodysuit",
+        "plugsuit"
+      ]
+    },
+    {
+      "name": "Leotard",
+      "category": "outfit",
+      "aliases": [
+        "leotard",
+        "highleg_leotard"
+      ],
+      "threshold": 0.44,
+      "min_frames": 2,
+      "strong_peak": 0.64,
+      "title_keywords": [
+        "leotard"
+      ]
+    },
+    {
+      "name": "Latex",
+      "category": "outfit",
+      "aliases": [
+        "latex"
+      ],
+      "threshold": 0.44,
+      "min_frames": 2,
+      "strong_peak": 0.64,
+      "title_keywords": [
+        "latex"
+      ]
+    },
+    {
+      "name": "Leather",
+      "category": "outfit",
+      "aliases": [
+        "leather"
+      ],
+      "threshold": 0.44,
+      "min_frames": 2,
+      "strong_peak": 0.64,
+      "title_keywords": [
+        "leather"
+      ]
+    },
+    {
+      "name": "Gothic",
+      "category": "outfit",
+      "aliases": [
+        "gothic",
+        "gothic_lolita",
+        "black_lips",
+        "goth_fashion"
+      ],
+      "threshold": 0.44,
+      "min_frames": 2,
+      "strong_peak": 0.64,
+      "title_keywords": [
+        "goth",
+        "gothic",
+        "gotica"
+      ]
+    },
+    {
+      "name": "Lolita",
+      "category": "outfit",
+      "aliases": [
+        "lolita_fashion",
+        "gothic_lolita",
+        "lolita_hairband",
+        "accurate_lolita_coord"
+      ],
+      "threshold": 0.44,
+      "min_frames": 2,
+      "strong_peak": 0.64,
+      "title_keywords": [
+        "lolita",
+        "gothic lolita"
+      ]
+    },
+    {
+      "name": "Kimono",
+      "category": "outfit",
+      "aliases": [
+        "kimono",
+        "yukata",
+        "japanese_clothes"
+      ],
+      "threshold": 0.44,
+      "min_frames": 2,
+      "strong_peak": 0.64,
+      "title_keywords": [
+        "kimono",
+        "yukata"
+      ]
+    },
+    {
+      "name": "Miko",
+      "category": "outfit",
+      "aliases": [
+        "miko"
+      ],
+      "threshold": 0.42,
+      "min_frames": 2,
+      "strong_peak": 0.62,
+      "title_keywords": [
+        "miko",
+        "shrine maiden"
+      ]
+    },
+    {
+      "name": "China Dress",
+      "category": "outfit",
+      "aliases": [
+        "china_dress",
+        "chinese_clothes"
+      ],
+      "threshold": 0.44,
+      "min_frames": 2,
+      "strong_peak": 0.64,
+      "title_keywords": [
+        "china dress",
+        "qipao",
+        "cheongsam"
+      ]
+    },
+    {
+      "name": "Wedding Dress",
+      "category": "outfit",
+      "aliases": [
+        "wedding_dress"
+      ],
+      "threshold": 0.44,
+      "min_frames": 2,
+      "strong_peak": 0.64,
+      "title_keywords": [
+        "wedding dress",
+        "bride"
+      ]
+    },
+    {
+      "name": "Apron",
+      "category": "outfit",
+      "aliases": [
+        "apron",
+        "naked_apron"
+      ],
+      "threshold": 0.44,
+      "min_frames": 2,
+      "strong_peak": 0.64,
+      "title_keywords": [
+        "naked apron"
+      ]
+    },
+    {
+      "name": "Collar",
+      "category": "outfit",
+      "aliases": [
+        "collar"
+      ],
+      "threshold": 0.46,
+      "min_frames": 2,
+      "strong_peak": 0.68
+    },
+    {
+      "name": "Choker",
+      "category": "outfit",
+      "aliases": [
+        "choker",
+        "black_choker"
+      ],
+      "threshold": 0.46,
+      "min_frames": 2,
+      "strong_peak": 0.68,
+      "title_keywords": [
+        "choker"
+      ]
+    },
+    {
+      "name": "Tentacles",
+      "category": "theme",
+      "aliases": [
+        "tentacles",
+        "tentacle_sex",
+        "tentacle_pit"
+      ],
+      "threshold": 0.36,
+      "min_frames": 1,
+      "strong_peak": 0.5,
+      "title_keywords": [
+        "tentacle",
+        "tentacles"
+      ]
+    },
+    {
+      "name": "Futanari",
+      "category": "theme",
+      "aliases": [
+        "futanari",
+        "implied_futanari"
+      ],
+      "threshold": 0.42,
+      "min_frames": 2,
+      "strong_peak": 0.64,
+      "title_keywords": [
+        "futanari",
+        "futa"
+      ]
+    },
+    {
+      "name": "Crossdressing",
+      "category": "theme",
+      "aliases": [
+        "crossdressing",
+        "reverse_trap"
+      ],
+      "threshold": 0.44,
+      "min_frames": 2,
+      "strong_peak": 0.64,
+      "title_keywords": [
+        "crossdressing",
+        "femboy",
+        "otokonoko"
+      ]
+    },
+    {
+      "name": "Elf",
+      "category": "theme",
+      "aliases": [
+        "elf",
+        "dark_elf",
+        "pointy_ears"
+      ],
+      "threshold": 0.42,
+      "min_frames": 2,
+      "strong_peak": 0.62,
+      "title_keywords": [
+        "elf",
+        "dark elf",
+        "elfa"
+      ]
+    },
+    {
+      "name": "Demon",
+      "category": "theme",
+      "aliases": [
+        "demon",
+        "demon_girl",
+        "demon_horns",
+        "demon_tail",
+        "demon_wings"
+      ],
+      "threshold": 0.42,
+      "min_frames": 2,
+      "strong_peak": 0.62,
+      "title_keywords": [
+        "demon",
+        "succubus",
+        "sucubo",
+        "demonio"
+      ]
+    },
+    {
+      "name": "Angel",
+      "category": "theme",
+      "aliases": [
+        "angel",
+        "angel_wings"
+      ],
+      "threshold": 0.42,
+      "min_frames": 2,
+      "strong_peak": 0.62,
+      "title_keywords": [
+        "angel"
+      ]
+    },
+    {
+      "name": "Vampire",
+      "category": "theme",
+      "aliases": [
+        "vampire"
+      ],
+      "threshold": 0.44,
+      "min_frames": 2,
+      "strong_peak": 0.64,
+      "title_keywords": [
+        "vampire",
+        "vampira"
+      ]
+    },
+    {
+      "name": "Witch",
+      "category": "theme",
+      "aliases": [
+        "witch",
+        "witch_hat"
+      ],
+      "threshold": 0.44,
+      "min_frames": 2,
+      "strong_peak": 0.64,
+      "title_keywords": [
+        "witch",
+        "bruxa"
+      ]
+    },
+    {
+      "name": "Orc",
+      "category": "theme",
+      "aliases": [
+        "orc"
+      ],
+      "threshold": 0.42,
+      "min_frames": 2,
+      "strong_peak": 0.62,
+      "title_keywords": [
+        "orc",
+        "orcs"
+      ]
+    },
+    {
+      "name": "Monster",
+      "category": "theme",
+      "aliases": [
+        "monster",
+        "monster_girl",
+        "goblin",
+        "werewolf"
+      ],
+      "threshold": 0.42,
+      "min_frames": 2,
+      "strong_peak": 0.62,
+      "title_keywords": [
+        "monster",
+        "werewolf",
+        "goblin"
+      ]
+    },
+    {
+      "name": "Slime",
+      "category": "theme",
+      "aliases": [
+        "slime_girl",
+        "slime_(substance)"
+      ],
+      "threshold": 0.42,
+      "min_frames": 2,
+      "strong_peak": 0.62,
+      "title_keywords": [
+        "slime"
+      ]
+    },
+    {
+      "name": "Catgirl",
+      "category": "theme",
+      "aliases": [
+        "cat_ears",
+        "cat_girl",
+        "cat_tail"
+      ],
+      "threshold": 0.44,
+      "min_frames": 2,
+      "strong_peak": 0.64,
+      "title_keywords": [
+        "catgirl",
+        "cat girl",
+        "nekomimi"
+      ]
+    },
+    {
+      "name": "Foxgirl",
+      "category": "theme",
+      "aliases": [
+        "fox_ears",
+        "fox_girl",
+        "fox_tail"
+      ],
+      "threshold": 0.44,
+      "min_frames": 2,
+      "strong_peak": 0.64,
+      "title_keywords": [
+        "foxgirl",
+        "fox girl",
+        "kitsune"
+      ]
+    },
+    {
+      "name": "Wolfgirl",
+      "category": "theme",
+      "aliases": [
+        "wolf_ears",
+        "wolf_girl",
+        "wolf_tail"
+      ],
+      "threshold": 0.44,
+      "min_frames": 2,
+      "strong_peak": 0.64,
+      "title_keywords": [
+        "wolfgirl",
+        "wolf girl"
+      ]
+    },
+    {
+      "name": "Doggirl",
+      "category": "theme",
+      "aliases": [
+        "dog_ears",
+        "dog_girl",
+        "dog_tail"
+      ],
+      "threshold": 0.44,
+      "min_frames": 2,
+      "strong_peak": 0.64,
+      "title_keywords": [
+        "doggirl",
+        "dog girl"
+      ]
+    },
+    {
+      "name": "Cow Print",
+      "category": "theme",
+      "aliases": [
+        "cow_ears",
+        "cow_horns",
+        "cow_print",
+        "cow_tail",
+        "cow_girl"
+      ],
+      "threshold": 0.44,
+      "min_frames": 2,
+      "strong_peak": 0.64,
+      "title_keywords": [
+        "cow print",
+        "cowgirl outfit",
+        "hucow"
+      ]
+    },
+    {
+      "name": "Kemonomimi",
+      "category": "theme",
+      "aliases": [
+        "animal_ears",
+        "horse_ears",
+        "horse_girl"
+      ],
+      "threshold": 0.46,
+      "min_frames": 2,
+      "strong_peak": 0.66
+    },
+    {
+      "name": "Furry",
+      "category": "theme",
+      "aliases": [
+        "furry",
+        "furry_female",
+        "furry_male"
+      ],
+      "threshold": 0.44,
+      "min_frames": 2,
+      "strong_peak": 0.64,
+      "title_keywords": [
+        "furry"
+      ]
+    },
+    {
+      "name": "Action",
+      "category": "genre",
+      "aliases": [
+        "fighting",
+        "sword",
+        "gun",
+        "weapon",
+        "magic"
+      ],
+      "threshold": 0.48,
+      "min_frames": 2,
+      "strong_peak": 0.68
+    },
+    {
+      "name": "Sci-Fi",
+      "category": "genre",
+      "aliases": [
+        "mecha",
+        "cyberpunk",
+        "robot"
+      ],
+      "threshold": 0.46,
+      "min_frames": 2,
+      "strong_peak": 0.66
+    },
+    {
+      "name": "Outdoor",
+      "category": "setting",
+      "aliases": [
+        "outdoors",
+        "forest",
+        "street"
+      ],
+      "threshold": 0.48,
+      "min_frames": 2,
+      "strong_peak": 0.7,
+      "title_keywords": [
+        "outdoor",
+        "outdoors"
+      ]
+    },
+    {
+      "name": "Beach",
+      "category": "setting",
+      "aliases": [
+        "beach"
+      ],
+      "threshold": 0.46,
+      "min_frames": 2,
+      "strong_peak": 0.66,
+      "title_keywords": [
+        "beach",
+        "praia"
+      ]
+    },
+    {
+      "name": "Car",
+      "category": "setting",
+      "aliases": [
+        "car",
+        "car_interior"
+      ],
+      "threshold": 0.46,
+      "min_frames": 2,
+      "strong_peak": 0.66,
+      "title_keywords": [
+        "car sex"
+      ]
+    },
+    {
+      "name": "Train",
+      "category": "setting",
+      "aliases": [
+        "train",
+        "train_interior",
+        "chikan"
+      ],
+      "threshold": 0.46,
+      "min_frames": 2,
+      "strong_peak": 0.66,
+      "title_keywords": [
+        "chikan",
+        "train sex"
+      ]
+    },
+    {
+      "name": "Bathroom",
+      "category": "setting",
+      "aliases": [
+        "bathroom",
+        "bathtub",
+        "toilet"
+      ],
+      "threshold": 0.44,
+      "min_frames": 2,
+      "strong_peak": 0.65,
+      "title_keywords": [
+        "bathroom",
+        "banheiro"
+      ]
+    },
+    {
+      "name": "Shower",
+      "category": "setting",
+      "aliases": [
+        "showering",
+        "shower_head"
+      ],
+      "threshold": 0.44,
+      "min_frames": 2,
+      "strong_peak": 0.65,
+      "title_keywords": [
+        "shower",
+        "chuveiro"
+      ]
+    },
+    {
+      "name": "Onsen",
+      "category": "setting",
+      "aliases": [
+        "onsen"
+      ],
+      "threshold": 0.44,
+      "min_frames": 2,
+      "strong_peak": 0.64,
+      "title_keywords": [
+        "onsen",
+        "hot spring"
+      ]
+    },
+    {
+      "name": "Pool",
+      "category": "setting",
+      "aliases": [
+        "pool",
+        "poolside"
+      ],
+      "threshold": 0.44,
+      "min_frames": 2,
+      "strong_peak": 0.64,
+      "title_keywords": [
+        "poolside",
+        "swimming pool",
+        "piscina"
+      ]
+    },
+    {
+      "name": "Locker Room",
+      "category": "setting",
+      "aliases": [
+        "locker_room"
+      ],
+      "threshold": 0.44,
+      "min_frames": 2,
+      "strong_peak": 0.64,
+      "title_keywords": [
+        "locker room"
+      ]
+    },
+    {
+      "name": "Classroom",
+      "category": "setting",
+      "aliases": [
+        "classroom",
+        "school_desk"
+      ],
+      "threshold": 0.44,
+      "min_frames": 2,
+      "strong_peak": 0.65,
+      "title_keywords": [
+        "classroom"
+      ]
+    },
+    {
+      "name": "Kitchen",
+      "category": "setting",
+      "aliases": [
+        "kitchen"
+      ],
+      "threshold": 0.46,
+      "min_frames": 2,
+      "strong_peak": 0.66,
+      "title_keywords": [
+        "kitchen",
+        "cozinha"
+      ]
+    },
+    {
+      "name": "Censored",
+      "category": "technical",
+      "aliases": [
+        "mosaic_censoring",
+        "bar_censor",
+        "censored"
+      ],
+      "threshold": 0.5,
+      "min_frames": 2,
+      "strong_peak": 0.72,
+      "title_keywords": [
+        "censored"
+      ]
+    },
+    {
+      "name": "Uncensored",
+      "category": "technical",
+      "aliases": [
+        "uncensored"
+      ],
+      "threshold": 0.54,
+      "min_frames": 2,
+      "strong_peak": 0.74,
+      "title_keywords": [
+        "uncensored",
+        "decensored"
+      ]
+    },
+    {
+      "name": "Subtitled",
+      "category": "technical",
+      "aliases": [
+        "subtitled"
+      ],
+      "threshold": 0.52,
+      "min_frames": 2,
+      "strong_peak": 0.72,
+      "title_keywords": [
+        "subtitled",
+        "eng sub",
+        "english sub",
+        "subbed",
+        "legendado"
+      ]
+    },
+    {
+      "name": "Overwatch",
+      "category": "franchise",
+      "aliases": [
+        "overwatch"
+      ],
+      "threshold": 0.5,
+      "suffixes": [
+        "_(overwatch)"
+      ],
+      "min_frames": 2,
+      "strong_peak": 0.68,
+      "title_keywords": [
+        "overwatch",
+        "d va",
+        "dva",
+        "widowmaker",
+        "mercy",
+        "tracer"
+      ]
+    },
+    {
+      "name": "Genshin Impact",
+      "category": "franchise",
+      "aliases": [
+        "genshin_impact"
+      ],
+      "threshold": 0.5,
+      "suffixes": [
+        "_(genshin_impact)"
+      ],
+      "min_frames": 2,
+      "strong_peak": 0.68,
+      "title_keywords": [
+        "genshin",
+        "genshin impact"
+      ]
+    },
+    {
+      "name": "Final Fantasy",
+      "category": "franchise",
+      "aliases": [
+        "final_fantasy",
+        "final_fantasy_vii",
+        "final_fantasy_vii_remake",
+        "final_fantasy_xiv",
+        "final_fantasy_x",
+        "tifa_lockhart",
+        "aerith_gainsborough"
+      ],
+      "threshold": 0.5,
+      "min_frames": 2,
+      "strong_peak": 0.68,
+      "title_keywords": [
+        "final fantasy",
+        "tifa",
+        "aerith"
+      ]
+    },
+    {
+      "name": "NieR",
+      "category": "franchise",
+      "aliases": [
+        "nier_(series)",
+        "nier_automata",
+        "2b_(nier:automata)",
+        "a2_(nier:automata)"
+      ],
+      "threshold": 0.5,
+      "min_frames": 2,
+      "strong_peak": 0.68,
+      "title_keywords": [
+        "nier",
+        "nier automata"
+      ],
+      "suffixes": [
+        "_(nier:automata)"
+      ]
+    },
+    {
+      "name": "League of Legends",
+      "category": "franchise",
+      "aliases": [
+        "league_of_legends"
+      ],
+      "threshold": 0.5,
+      "suffixes": [
+        "_(league_of_legends)"
+      ],
+      "min_frames": 2,
+      "strong_peak": 0.68,
+      "title_keywords": [
+        "league of legends",
+        "yordle",
+        "katarina",
+        "ahri",
+        "jinx"
+      ]
+    },
+    {
+      "name": "Resident Evil",
+      "category": "franchise",
+      "aliases": [
+        "resident_evil"
+      ],
+      "threshold": 0.5,
+      "min_frames": 2,
+      "strong_peak": 0.68,
+      "title_keywords": [
+        "resident evil",
+        "ada wong",
+        "jill valentine",
+        "lady dimitrescu",
+        "claire redfield"
+      ]
+    },
+    {
+      "name": "Street Fighter",
+      "category": "franchise",
+      "aliases": [
+        "street_fighter",
+        "street_fighter_v",
+        "street_fighter_iv_(series)",
+        "chun-li",
+        "cammy_white"
+      ],
+      "threshold": 0.5,
+      "min_frames": 2,
+      "strong_peak": 0.68,
+      "title_keywords": [
+        "street fighter",
+        "chun li",
+        "cammy",
+        "juri"
+      ]
+    },
+    {
+      "name": "Pokemon",
+      "category": "franchise",
+      "aliases": [
+        "pokemon",
+        "pokemon_(game)",
+        "pokemon_(anime)"
+      ],
+      "threshold": 0.52,
+      "suffixes": [
+        "_(pokemon)"
+      ],
+      "min_frames": 2,
+      "strong_peak": 0.7,
+      "title_keywords": [
+        "pokemon"
+      ]
+    },
+    {
+      "name": "Naruto",
+      "category": "franchise",
+      "aliases": [
+        "naruto",
+        "naruto_(series)",
+        "naruto_shippuuden",
+        "hyuuga_hinata",
+        "haruno_sakura"
+      ],
+      "threshold": 0.5,
+      "min_frames": 2,
+      "strong_peak": 0.68,
+      "title_keywords": [
+        "naruto",
+        "hinata",
+        "tsunade"
+      ]
+    },
+    {
+      "name": "One Piece",
+      "category": "franchise",
+      "aliases": [
+        "one_piece",
+        "nico_robin"
+      ],
+      "threshold": 0.5,
+      "suffixes": [
+        "_(one_piece)"
+      ],
+      "min_frames": 2,
+      "strong_peak": 0.68,
+      "title_keywords": [
+        "one piece",
+        "nami",
+        "nico robin"
+      ]
+    },
+    {
+      "name": "Dragon Ball",
+      "category": "franchise",
+      "aliases": [
+        "dragon_ball",
+        "dragon_ball_z",
+        "dragon_ball_super",
+        "android_18"
+      ],
+      "threshold": 0.5,
+      "min_frames": 2,
+      "strong_peak": 0.68,
+      "title_keywords": [
+        "dragon ball",
+        "android 18",
+        "bulma"
+      ]
+    },
+    {
+      "name": "Bleach",
+      "category": "franchise",
+      "aliases": [
+        "bleach"
+      ],
+      "threshold": 0.52,
+      "min_frames": 2,
+      "strong_peak": 0.7
+    },
+    {
+      "name": "Fate",
+      "category": "franchise",
+      "aliases": [
+        "fate_(series)",
+        "fate/grand_order",
+        "fate/stay_night"
+      ],
+      "threshold": 0.52,
+      "suffixes": [
+        "_(fate)"
+      ],
+      "min_frames": 2,
+      "strong_peak": 0.7
+    },
+    {
+      "name": "Azur Lane",
+      "category": "franchise",
+      "aliases": [
+        "azur_lane"
+      ],
+      "threshold": 0.52,
+      "suffixes": [
+        "_(azur_lane)"
+      ],
+      "min_frames": 2,
+      "strong_peak": 0.7,
+      "title_keywords": [
+        "azur lane"
+      ]
+    },
+    {
+      "name": "Touhou",
+      "category": "franchise",
+      "aliases": [
+        "touhou"
+      ],
+      "threshold": 0.52,
+      "suffixes": [
+        "_(touhou)"
+      ],
+      "min_frames": 2,
+      "strong_peak": 0.7,
+      "title_keywords": [
+        "touhou"
+      ]
+    },
+    {
+      "name": "KanColle",
+      "category": "franchise",
+      "aliases": [
+        "kantai_collection"
+      ],
+      "threshold": 0.52,
+      "suffixes": [
+        "_(kancolle)"
+      ],
+      "min_frames": 2,
+      "strong_peak": 0.7,
+      "title_keywords": [
+        "kancolle"
+      ]
+    },
+    {
+      "name": "Hololive",
+      "category": "franchise",
+      "aliases": [
+        "hololive",
+        "hololive_english"
+      ],
+      "threshold": 0.52,
+      "min_frames": 2,
+      "strong_peak": 0.7,
+      "title_keywords": [
+        "hololive"
+      ]
+    },
+    {
+      "name": "Evangelion",
+      "category": "franchise",
+      "aliases": [
+        "neon_genesis_evangelion",
+        "rebuild_of_evangelion",
+        "souryuu_asuka_langley",
+        "ayanami_rei"
+      ],
+      "threshold": 0.5,
+      "min_frames": 2,
+      "strong_peak": 0.68,
+      "title_keywords": [
+        "evangelion",
+        "rei ayanami",
+        "asuka"
+      ]
+    },
+    {
+      "name": "Fire Emblem",
+      "category": "franchise",
+      "aliases": [
+        "fire_emblem",
+        "fire_emblem:_three_houses",
+        "fire_emblem_fates"
+      ],
+      "threshold": 0.52,
+      "suffixes": [
+        "_(fire_emblem)"
+      ],
+      "min_frames": 2,
+      "strong_peak": 0.7,
+      "title_keywords": [
+        "fire emblem"
+      ]
+    },
+    {
+      "name": "Persona",
+      "category": "franchise",
+      "aliases": [
+        "persona",
+        "persona_5",
+        "persona_4",
+        "persona_3"
+      ],
+      "threshold": 0.52,
+      "suffixes": [
+        "_(persona)"
+      ],
+      "min_frames": 2,
+      "strong_peak": 0.7,
+      "title_keywords": [
+        "persona 5",
+        "persona 4",
+        "persona 3"
+      ]
+    },
+    {
+      "name": "Xenoblade",
+      "category": "franchise",
+      "aliases": [
+        "xenoblade_chronicles_(series)",
+        "xenoblade_chronicles_2"
+      ],
+      "threshold": 0.52,
+      "suffixes": [
+        "_(xenoblade)"
+      ],
+      "min_frames": 2,
+      "strong_peak": 0.7,
+      "title_keywords": [
+        "xenoblade",
+        "pyra",
+        "mythra"
+      ]
+    },
+    {
+      "name": "Zelda",
+      "category": "franchise",
+      "aliases": [
+        "the_legend_of_zelda",
+        "the_legend_of_zelda:_breath_of_the_wild",
+        "princess_zelda"
+      ],
+      "threshold": 0.5,
+      "min_frames": 2,
+      "strong_peak": 0.68,
+      "title_keywords": [
+        "zelda"
+      ]
+    },
+    {
+      "name": "Mario",
+      "category": "franchise",
+      "aliases": [
+        "mario_(series)",
+        "princess_peach",
+        "bowsette"
+      ],
+      "threshold": 0.5,
+      "min_frames": 2,
+      "strong_peak": 0.68
+    },
+    {
+      "name": "Metroid",
+      "category": "franchise",
+      "aliases": [
+        "metroid",
+        "samus_aran"
+      ],
+      "threshold": 0.5,
+      "min_frames": 2,
+      "strong_peak": 0.68,
+      "title_keywords": [
+        "metroid",
+        "samus"
+      ]
+    },
+    {
+      "name": "My Hero Academia",
+      "category": "franchise",
+      "aliases": [
+        "boku_no_hero_academia"
+      ],
+      "threshold": 0.52,
+      "min_frames": 2,
+      "strong_peak": 0.7,
+      "title_keywords": [
+        "my hero academia",
+        "boku no hero"
+      ]
+    },
+    {
+      "name": "Blue Archive",
+      "category": "franchise",
+      "aliases": [
+        "blue_archive"
+      ],
+      "threshold": 0.52,
+      "suffixes": [
+        "_(blue_archive)"
+      ],
+      "min_frames": 2,
+      "strong_peak": 0.7,
+      "title_keywords": [
+        "blue archive"
+      ]
+    },
+    {
+      "name": "Re:Zero",
+      "category": "franchise",
+      "aliases": [
+        "re:zero_kara_hajimeru_isekai_seikatsu"
+      ],
+      "threshold": 0.52,
+      "suffixes": [
+        "_(re:zero)"
+      ],
+      "min_frames": 2,
+      "strong_peak": 0.7,
+      "title_keywords": [
+        "re zero"
+      ]
+    },
+    {
+      "name": "Chainsaw Man",
+      "category": "franchise",
+      "aliases": [
+        "chainsaw_man"
+      ],
+      "threshold": 0.52,
+      "suffixes": [
+        "_(chainsaw_man)"
+      ],
+      "min_frames": 2,
+      "strong_peak": 0.7,
+      "title_keywords": [
+        "chainsaw man",
+        "makima"
+      ]
+    },
+    {
+      "name": "Honkai",
+      "category": "franchise",
+      "aliases": [
+        "honkai_(series)",
+        "honkai_impact_3rd",
+        "honkai:_star_rail"
+      ],
+      "threshold": 0.52,
+      "min_frames": 2,
+      "strong_peak": 0.7,
+      "title_keywords": [
+        "honkai",
+        "star rail"
+      ]
+    },
+    {
+      "name": "Arknights",
+      "category": "franchise",
+      "aliases": [
+        "arknights"
+      ],
+      "threshold": 0.52,
+      "suffixes": [
+        "_(arknights)"
+      ],
+      "min_frames": 2,
+      "strong_peak": 0.7,
+      "title_keywords": [
+        "arknights"
+      ]
+    },
+    {
+      "name": "Vocaloid",
+      "category": "franchise",
+      "aliases": [
+        "vocaloid",
+        "hatsune_miku"
+      ],
+      "threshold": 0.52,
+      "suffixes": [
+        "_(vocaloid)"
+      ],
+      "min_frames": 2,
+      "strong_peak": 0.7,
+      "title_keywords": [
+        "vocaloid",
+        "hatsune miku"
+      ]
+    },
+    {
+      "name": "Dead or Alive",
+      "category": "franchise",
+      "aliases": [
+        "dead_or_alive"
+      ],
+      "threshold": 0.5,
+      "min_frames": 2,
+      "strong_peak": 0.68,
+      "title_keywords": [
+        "dead or alive"
+      ]
+    },
+    {
+      "name": "Bayonetta",
+      "category": "franchise",
+      "aliases": [
+        "bayonetta_(series)"
+      ],
+      "threshold": 0.5,
+      "min_frames": 2,
+      "strong_peak": 0.68,
+      "title_keywords": [
+        "bayonetta"
+      ]
+    },
+    {
+      "name": "Ghost",
+      "category": "theme",
+      "aliases": [
+        "ghost",
+        "ghost_tail",
+        "ghost_girl"
+      ],
+      "threshold": 0.42,
+      "min_frames": 2,
+      "strong_peak": 0.62,
+      "title_keywords": [
+        "ghost",
+        "fantasma"
+      ]
+    },
+    {
+      "name": "Zombie",
+      "category": "theme",
+      "aliases": [
+        "zombie"
+      ],
+      "threshold": 0.44,
+      "min_frames": 2,
+      "strong_peak": 0.64,
+      "title_keywords": [
+        "zombie",
+        "zumbi"
+      ]
+    },
+    {
+      "name": "Fairy",
+      "category": "theme",
+      "aliases": [
+        "fairy"
+      ],
+      "threshold": 0.44,
+      "min_frames": 2,
+      "strong_peak": 0.64,
+      "title_keywords": [
+        "fairy",
+        "fada"
+      ]
+    },
+    {
+      "name": "Mermaid",
+      "category": "theme",
+      "aliases": [
+        "mermaid"
+      ],
+      "threshold": 0.44,
+      "min_frames": 2,
+      "strong_peak": 0.64,
+      "title_keywords": [
+        "mermaid",
+        "sereia"
+      ]
+    },
+    {
+      "name": "High School DxD",
+      "category": "franchise",
+      "aliases": [
+        "high_school_dxd"
+      ],
+      "threshold": 0.5,
+      "min_frames": 2,
+      "strong_peak": 0.68,
+      "title_keywords": [
+        "high school dxd",
+        "dxd"
+      ]
+    },
+    {
+      "name": "Time Stop",
+      "category": "act",
+      "aliases": [
+        "time_stop"
+      ],
+      "title_keywords": [
+        "time stop"
+      ],
+      "threshold": 0.36,
+      "min_frames": 1,
+      "strong_peak": 0.5
+    },
+    {
+      "name": "Mind Break",
+      "category": "act",
+      "aliases": [
+        "mind_break"
+      ],
+      "title_keywords": [
+        "mind break"
+      ],
+      "threshold": 0.38,
+      "min_frames": 1,
+      "strong_peak": 0.54
+    },
+    {
+      "name": "Netorare",
+      "category": "theme",
+      "aliases": [
+        "netorare",
+        "imminent_netorare",
+        "implied_netorare"
+      ],
+      "title_keywords": [
+        "netorare",
+        "ntr"
+      ],
+      "threshold": 0.38,
+      "min_frames": 2,
+      "strong_peak": 0.56
+    },
+    {
+      "name": "Fisting",
+      "category": "act",
+      "aliases": [
+        "fisting"
+      ],
+      "title_keywords": [
+        "fisting"
+      ],
+      "threshold": 0.36,
+      "min_frames": 1,
+      "strong_peak": 0.5
+    },
+    {
+      "name": "Pegging",
+      "category": "act",
+      "aliases": [
+        "pegging"
+      ],
+      "title_keywords": [
+        "pegging"
+      ],
+      "threshold": 0.36,
+      "min_frames": 1,
+      "strong_peak": 0.5
+    },
+    {
+      "name": "Rimjob",
+      "category": "act",
+      "aliases": [
+        "anilingus"
+      ],
+      "title_keywords": [
+        "rimjob",
+        "anilingus"
+      ],
+      "threshold": 0.36,
+      "min_frames": 1,
+      "strong_peak": 0.5
+    },
+    {
+      "name": "Inflation",
+      "category": "act",
+      "aliases": [
+        "cum_inflation",
+        "inflation"
+      ],
+      "title_keywords": [
+        "cum inflation",
+        "inflation"
+      ],
+      "threshold": 0.38,
+      "min_frames": 1,
+      "strong_peak": 0.54
+    },
+    {
+      "name": "Hairjob",
+      "category": "act",
+      "aliases": [
+        "hairjob"
+      ],
+      "title_keywords": [
+        "hairjob"
+      ],
+      "threshold": 0.36,
+      "min_frames": 1,
+      "strong_peak": 0.5
+    },
+    {
+      "name": "Armpit Sex",
+      "category": "act",
+      "aliases": [
+        "armpit_sex"
+      ],
+      "title_keywords": [
+        "armpit sex"
+      ],
+      "threshold": 0.36,
+      "min_frames": 1,
+      "strong_peak": 0.5
+    },
+    {
+      "name": "Frieren",
+      "category": "franchise",
+      "aliases": [
+        "frieren",
+        "sousou_no_frieren"
+      ],
+      "title_keywords": [
+        "frieren"
+      ],
+      "threshold": 0.5,
+      "min_frames": 2,
+      "strong_peak": 0.68
+    },
+    {
+      "name": "Zenless Zone Zero",
+      "category": "franchise",
+      "aliases": [
+        "zenless_zone_zero"
+      ],
+      "title_keywords": [
+        "zenless zone zero"
+      ],
+      "threshold": 0.5,
+      "min_frames": 2,
+      "strong_peak": 0.68
+    },
+    {
+      "name": "Spy x Family",
+      "category": "franchise",
+      "aliases": [
+        "spy_x_family"
+      ],
+      "title_keywords": [
+        "spy x family"
+      ],
+      "threshold": 0.5,
+      "min_frames": 2,
+      "strong_peak": 0.68
+    },
+    {
+      "name": "Taimanin",
+      "category": "franchise",
+      "aliases": [
+        "taimanin_(series)",
+        "taimanin_asagi",
+        "action_taimanin",
+        "taimanin_murasaki",
+        "taimanin_rpgx"
+      ],
+      "title_keywords": [
+        "taimanin"
+      ],
+      "threshold": 0.5,
+      "min_frames": 2,
+      "strong_peak": 0.68
+    }
+  ]
+}

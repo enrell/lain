@@ -814,11 +814,14 @@ bytes never enter the call. Keys include source mtime/size, timestamp
 and width, so changed files regenerate without invalidation bookkeeping.
 A seek past the end retries at 0. With `pick` (additive; the gateway sets
 it when `t` is absent or not a number, as in `t=auto`) the provider
-chooses the frame and `time_sec` is ignored: it tries 20%, 35%, 50% and
-65% of the file's length (10, 60, 180 and 300 s when the length is
-unknown) and keeps the first frame that is not flat, else the least flat.
-A frame is flat when 88% of it is at most three colors: a black or white
-screen, a fade, a logo or text on a plain ground. The gateway streams the file with
+chooses the frame and `time_sec` is ignored: it probes spread points
+across the file's length (15, 45, 120, 240, 5, 2 and 0.5 s when the
+length is unknown), falling back to FFmpeg's `thumbnail` histogram filter
+over keyframes when direct seeks only hit flat frames, and keeps the first
+usable frame, else the least flat. A frame is unusable when 88% of it is
+at most three colors, 90% is one dominant color, 90% is near-black or
+near-white, or its luminance standard deviation is below 10. Cached `pick`
+frames found unusable on disk are deleted and regenerated. The gateway streams the file with
 `Cache-Control: private, max-age=86400` and `GET /api/items/{id}/thumbnail?t=&w=`
 accepts `?token=` (image elements cannot attach headers). ffmpeg is
 spawned by the provider with a 20s timeout and at most 2 concurrent
@@ -1847,3 +1850,38 @@ a password change, as before. The web sends the request with
 `keepalive`; `lain logout` says when the server could not be told;
 `lain-client` has `sign_out()` (both steps) and `end_session(session)`
 (the server step for a caller that already forgot it).
+
+## Visual tagging (`lain.media.tag@1`, ordered-many)
+
+Bridge provider: `lain-metadata-tagger` (`lain component install
+lain-metadata-tagger`), talking to the local visual tagger daemon
+(`tools/tagger`, JoyTag and Haruka-Tagger) over `<data-dir>/tagger.sock`
+or `127.0.0.1:9378`. Media bytes never cross the capability boundary —
+only the local media path, optional title, and the requested model.
+
+- `Library.tagger` (additive, omitted when off; admin-only via
+  `PATCH /api/libraries/{id}`): `off` (stored empty), `joytag`, or
+  `haruka` (EVA02-Base-448, 2D anime/hentai). Libraries with visual
+  tagging enabled ignore scraped `genres` on
+  `PUT /api/integration/libraries/{id}/files` while keeping existing
+  titles, synopses, posters, and covers.
+- `GET /api/library/tag` (any user): returns `TagStatus` (`state`:
+  `idle`/`running`/`stopping`/`stopped`/`done`/`error`, `available`,
+  `queued`, `started_at`, `finished_at`, `total`, `done`, `tagged`,
+  `skipped`, `failed`, `current_library`, `current_model`, `device`,
+  `error`).
+- `POST /api/library/tag` (admin): `{library_id?, force?}` starts a
+  single-flight background tagging pass (or queues one follow-up) and
+  answers `202 {state: "running", queued?}`; answers `503` when no
+  healthy `lain.media.tag@1` provider is bound. `tag-state` SSE events
+  report live progress.
+- `DELETE /api/library/tag` (admin): stops a running tagging pass after
+  the active chunk, clears any queued pass, unloads the model to free
+  VRAM, and answers `200` with `TagStatus` (`state: "stopping"` while
+  draining, then `"stopped"`).
+- `POST /api/catalog/{id}/tag` (admin): tags one item immediately with
+  JoyTag, replacing its overlay's `genres` with canonical tags while
+  preserving all other overlay fields.
+- Bridge ops on `lain.media.tag@1`: `health`, `taxonomy`, `tag`,
+  `tag_batch` (`POST /tag-batch`: parallel CPU frame extraction +
+  preprocessing feeding a single serial GPU queue), and `unload`.

@@ -380,8 +380,30 @@ pub struct Library {
     /// online" off). A private library always behaves so (D-268).
     #[serde(default, skip_serializing_if = "is_false")]
     pub local_metadata: bool,
+    /// Visual tagger profile: empty (`off`) or `joytag`. When enabled,
+    /// keyframes are tagged by JoyTag into the standard taxonomy and replace
+    /// raw metadata genres.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub tagger: String,
     #[serde(flatten)]
     pub extra: BTreeMap<String, Value>,
+}
+
+/// Visual tagger profiles on a library.
+pub const TAGGER_OFF: &str = "off";
+pub const TAGGER_JOYTAG: &str = "joytag";
+pub const TAGGER_HARUKA: &str = "haruka";
+pub const TAGGERS: [&str; 3] = [TAGGER_OFF, TAGGER_JOYTAG, TAGGER_HARUKA];
+
+/// Normalizes a library visual tagger profile (`off`/empty -> `""`, `joytag`,
+/// `haruka`), or returns `None` if unrecognized.
+pub fn normalize_tagger(raw: &str) -> Option<&'static str> {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "" | TAGGER_OFF => Some(""),
+        TAGGER_JOYTAG => Some(TAGGER_JOYTAG),
+        TAGGER_HARUKA => Some(TAGGER_HARUKA),
+        _ => None,
+    }
 }
 
 impl Library {
@@ -392,6 +414,16 @@ impl Library {
             AUDIENCE_EVERYONE
         } else {
             normalize_audience(&self.audience).unwrap_or(AUDIENCE_MATURE)
+        }
+    }
+
+    /// Resolved visual tagger model (`"joytag"` or `"haruka"`), or `None` when
+    /// visual tagging is turned off for this library.
+    pub fn tagger_model(&self) -> Option<&'static str> {
+        match self.tagger.trim().to_ascii_lowercase().as_str() {
+            "" | TAGGER_OFF => None,
+            TAGGER_HARUKA => Some(TAGGER_HARUKA),
+            _ => Some(TAGGER_JOYTAG),
         }
     }
 }
@@ -442,6 +474,8 @@ pub struct LibraryPatch {
     pub audience: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub local_metadata: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tagger: Option<String>,
 }
 
 /// `PUT /api/libraries/order` (admin): every library id, first to last.
@@ -922,6 +956,50 @@ pub struct EnrichStatus {
 pub struct EnrichRequest {
     #[serde(default)]
     pub retry: bool,
+}
+
+/// Visual tagging pass (`GET /api/library/tag`): extracts keyframes from items
+/// in tagger-enabled libraries and replaces raw genres with canonical model
+/// tags.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TagStatus {
+    pub state: String,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub available: bool,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub queued: bool,
+    #[serde(default, skip_serializing_if = "is_zero_i64")]
+    pub started_at: i64,
+    #[serde(default, skip_serializing_if = "is_zero_i64")]
+    pub finished_at: i64,
+    #[serde(default)]
+    pub total: i64,
+    #[serde(default)]
+    pub done: i64,
+    #[serde(default)]
+    pub tagged: i64,
+    #[serde(default, skip_serializing_if = "is_zero_i64")]
+    pub skipped: i64,
+    #[serde(default, skip_serializing_if = "is_zero_i64")]
+    pub failed: i64,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub current_library: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub current_model: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub device: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub error: String,
+}
+
+/// `POST /api/library/tag` (admin): optionally scope to one library and/or
+/// re-tag items already stamped by the current model and taxonomy.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TagRequest {
+    #[serde(default)]
+    pub library_id: String,
+    #[serde(default)]
+    pub force: bool,
 }
 
 /// `GET /api/library/scan`: `state` is `idle`, `running`, `done` or

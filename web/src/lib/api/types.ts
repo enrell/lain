@@ -83,6 +83,7 @@ export interface CatalogPage {
 /** internal/contracts.Library (media.go). */
 /** Audience level for libraries and account ceilings (D-295). */
 export type Audience = 'everyone' | 'teen' | 'mature';
+export type TaggerProfile = 'off' | 'joytag' | 'haruka';
 
 export interface Library {
 	id: string;
@@ -106,6 +107,8 @@ export interface Library {
 	position?: number;
 	/** D-302: metadata from the files next to the items only ("Fetch metadata online" off). */
 	local_metadata?: boolean;
+	/** Visual tagger profile (`joytag`; absent when off). */
+	tagger?: TaggerProfile | (string & {});
 }
 
 /** GET /api/roots (lain-rs): this machine's root mapping. */
@@ -384,6 +387,24 @@ export interface EnrichStatus {
 	enriched: number;
 	/** Left out: no provider knew them last time (retry asks again). */
 	skipped?: number;
+	error?: string;
+}
+
+/** Visual tagging pass (`GET /api/library/tag`). */
+export interface TagStatus {
+	state: 'idle' | 'running' | 'stopping' | 'stopped' | 'done' | 'error';
+	available?: boolean;
+	queued?: boolean;
+	started_at?: number;
+	finished_at?: number;
+	total: number;
+	done: number;
+	tagged: number;
+	skipped?: number;
+	failed?: number;
+	current_library?: string;
+	current_model?: string;
+	device?: string;
 	error?: string;
 }
 

@@ -47,3 +47,8 @@ web/demo-out/
 
 # Isolated test-server media libraries (`just test-up`)
 /.test-media/
+
+# Python virtualenvs and local model caches (tools/tagger)
+.venv/
+.pytest_cache/
+tools/tagger/.cache/

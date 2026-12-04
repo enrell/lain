@@ -225,6 +225,12 @@ impl Libraries {
         if let Some(local) = p.local_metadata {
             lib.local_metadata = local;
         }
+        if let Some(tagger) = &p.tagger {
+            let Some(norm) = lain_api::normalize_tagger(tagger) else {
+                return Err("tagger must be off, joytag or haruka".into());
+            };
+            lib.tagger = norm.to_string();
+        }
         if let Some(aud) = &p.audience {
             let Some(norm) = lain_api::normalize_audience(aud) else {
                 return Err("audience must be everyone, teen or mature".into());

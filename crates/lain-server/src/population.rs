@@ -26,6 +26,14 @@ pub fn routes() -> Router<Arc<App>> {
     Router::new()
         .route("/api/library/scan", route(POST, Gate::Manager, scan_start).merge(route(GET, Gate::User, scan_status)))
         .route("/api/library/enrich", route(POST, Gate::Manager, enrich_start))
+        .route(
+            "/api/library/tag",
+            route(POST, Gate::Admin, tag_start).merge(route(GET, Gate::User, tag_status)).merge(route(
+                DELETE,
+                Gate::Admin,
+                tag_stop,
+            )),
+        )
         .route("/api/browse", route(GET, Gate::Admin, browse))
         .route("/api/items/{id}", route(DELETE, Gate::Admin, item_delete))
         .route(
@@ -36,6 +44,7 @@ pub fn routes() -> Router<Arc<App>> {
                 enrich_delete,
             )),
         )
+        .route("/api/catalog/{id}/tag", route(POST, Gate::Admin, tag_one))
         .route("/api/enrichments", route(GET, Gate::User, enrichments))
         .route("/api/items/{id}/sidecars", route(GET, Gate::User, sidecars))
         .route("/api/items/{id}/sidecars/{n}", route(GET, Gate::User, sidecar))
@@ -290,6 +299,56 @@ fn enrich_delete(app: &App, req: &Req, _: &Verified) -> Reply {
     }
 }
 
+// ---- visual tagging (lain.media.tag@1) ------------------------------------
+
+fn tag_status(app: &App, _: &Req, _: &Verified) -> Reply {
+    Reply::ok(json!(app.tagger.status(app)))
+}
+
+fn tag_start(app: &App, req: &Req, _: &Verified) -> Reply {
+    let r: lain_api::TagRequest = if req.body.trim_ascii().is_empty() {
+        lain_api::TagRequest::default()
+    } else {
+        match req.decode() {
+            Ok(r) => r,
+            Err(e) => return e,
+        }
+    };
+    if !r.library_id.is_empty() && app.libraries.get(&r.library_id).is_none() {
+        return Reply::err(404, "unknown library");
+    }
+    if !app.registry.capability_healthy(lain_bridge::tagger::CAP_MEDIA_TAG) {
+        return Reply::err(503, "visual tagger provider is not available");
+    }
+    let started = app.tagger.request(r);
+    let mut body = json!({"state": "running"});
+    if !started {
+        body["queued"] = json!(true);
+    }
+    Reply::json(202, body)
+}
+
+fn tag_stop(app: &App, _: &Req, _: &Verified) -> Reply {
+    Reply::ok(json!(app.tagger.stop(app)))
+}
+
+fn tag_one(app: &App, req: &Req, v: &Verified) -> Reply {
+    let Some(item) = app.visible_item(v, req.param("id")) else { return Reply::err(404, "unknown item") };
+    let asked = req.query("model").trim().to_ascii_lowercase();
+    let model = if asked.is_empty() {
+        app.libraries.get(&item.library_id).and_then(|l| l.tagger_model()).unwrap_or(lain_api::TAGGER_JOYTAG)
+    } else {
+        match lain_api::normalize_tagger(&asked) {
+            Some(m) if !m.is_empty() => m,
+            _ => return Reply::err(400, "model must be joytag or haruka"),
+        }
+    };
+    match crate::tagger::tag_item(app, &item, model) {
+        Ok(enr) => Reply::ok(json!(enr)),
+        Err(e) => enrich_err(&e),
+    }
+}
+
 /// The overlays that exist for a page of item ids, in one read. Items
 /// of libraries this session may not see are left out (D-156).
 fn enrichments(app: &App, req: &Req, v: &Verified) -> Reply {
@@ -354,8 +413,14 @@ fn sidecar(app: &App, req: &Req, v: &Verified) -> Reply {
         return Reply::err(500, "could not read the sidecar");
     }
     match lain_subtitle::parse(&raw) {
-        Ok(cues) => Reply::bytes(200, "text/vtt; charset=utf-8", lain_subtitle::webvtt(&cues))
-            .header(axum::http::header::CACHE_CONTROL, "private, no-cache"),
+        Ok(cues) => {
+            let vtt = String::from_utf8_lossy(&lain_subtitle::webvtt(&cues)).into_owned();
+            let start =
+                req.query("start_sec").trim().parse::<f64>().ok().filter(|n| n.is_finite() && *n > 0.0).unwrap_or(0.0);
+            let vtt = lain_subtitle::shift_webvtt(&vtt, (start * 1000.0).round() as i64);
+            Reply::bytes(200, "text/vtt; charset=utf-8", vtt.into_bytes())
+                .header(axum::http::header::CACHE_CONTROL, "private, no-cache")
+        }
         Err(_) => Reply::json(422, json!({"error": "this subtitle file cannot be read", "code": "unsupported-media"})),
     }
 }

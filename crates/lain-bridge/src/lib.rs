@@ -22,6 +22,7 @@ pub mod discovery;
 pub mod fake;
 pub mod http1;
 pub mod parser;
+pub mod tagger;
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -39,6 +40,7 @@ pub fn catalog() -> Vec<(&'static str, Vec<&'static str>, &'static str)> {
         (parser::MODEL_ID, vec![lain_identify::CAP_RELEASE_PARSE], "the lain-parser model (filename-parser)"),
         (animesubs::ID, vec![animesubs::CAP_SUBTITLE_TRANSLATE], "subtitle translation by AnimeSubs' local server"),
         (anything::ID, vec![anything::CAP_ACQUIRE_EXTRACT], "web media extraction by the Anything daemon"),
+        (tagger::ID, vec![tagger::CAP_MEDIA_TAG], "local visual tagging (JoyTag)"),
     ]
 }
 
@@ -69,6 +71,10 @@ pub fn build(id: &str, opts: &Options) -> Result<Arc<dyn Provider>, String> {
             let loc = anything::Anything::locator(opts.get("home").map(PathBuf::from), opts.get("url").cloned());
             Ok(Arc::new(anything::Anything::new(loc)))
         }
+        tagger::ID => {
+            let ep = tagger::Tagger::locate(opts.get("tagger").map(String::as_str), data_dir.as_deref())?;
+            Ok(Arc::new(tagger::Tagger::new(ep)))
+        }
         other => Err(format!("unknown bridge {other}")),
     }
 }
@@ -81,6 +87,7 @@ pub fn known_options(id: &str) -> &'static [&'static str] {
         parser::MODEL_ID => &["parser", "data-dir"],
         animesubs::ID => &["home", "url", "model-kind", "model", "base-url", "data-dir"],
         anything::ID => &["home", "url", "data-dir"],
+        tagger::ID => &["tagger", "data-dir"],
         _ => &[],
     }
 }

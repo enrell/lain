@@ -28,7 +28,28 @@ const VALUE_FLAGS: &[&str] = &[
     "--audio",
     "--subtitles",
     "--subtitle-mode",
+    "--set",
+    "--library",
+    "--tagger",
 ];
+
+/// Every occurrence of `--name value` or `--name=value`.
+pub fn flags(args: &[String], name: &str) -> Vec<String> {
+    let long = format!("--{name}");
+    let eq = format!("--{name}=");
+    let mut out = Vec::new();
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        if *a == long {
+            if let Some(v) = it.next() {
+                out.push(v.clone());
+            }
+        } else if let Some(v) = a.strip_prefix(&eq) {
+            out.push(v.to_string());
+        }
+    }
+    out
+}
 
 /// The value of `--name value` or `--name=value`.
 pub fn flag(args: &[String], name: &str) -> Option<String> {
