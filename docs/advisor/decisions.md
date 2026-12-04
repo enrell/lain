@@ -280,3 +280,51 @@ effect sessions encode 2-second HLS segments instead of 6, cutting the
 first-segment wait measured ~2.4s to ~1.7s; (4) the player polls status
 fast at startup. A Vulkan-decoder build or ffmpeg 8 remains an open,
 small (~7%) further win.
+
+## D-316 — private libraries seal themselves after five minutes away (Android)
+
+2026-12-04 (owner, "no session loss, no library leaks"). The Android
+client's offline cache outlived the app's lifetime, so a private
+library's rows and art survived a kill-and-reopen with no network —
+mature content one tap from the launcher. The session token is the
+user's convenience and stays; the library content is the liability and
+goes. The app stamps when it was backgrounded; on return, past five
+minutes the private libraries lock as if never opened: their cached
+rows and transient art are purged from the offline store, in-memory
+catalog state is dropped so nothing can flash, and they ask for the
+PIN again. Under five minutes nothing changes — an app switch to copy
+a password must not punish. The purge is keyed by which libraries were
+private, so a library made private while away is sealed too. Verified
+by the FFI cache tests (`private_purge_removes_private_rows_and_art`)
+and the emulator device workflow.
+
+## D-317 — effects render where the user picks: this device or the server GPU
+
+2026-12-04 (owner, "let me choose the device or the RTX"). Anime4K was
+silently a device-only shader on Android while the web already rendered
+on the server, and the server side was assumed even when the device
+could not keep up. The renderer is now a per-device preference next to
+the effect itself: `device` keeps the Media3 shader chain and original
+delivery; `server` asks for a session with the effect burned in, and
+the device shaders turn off so the frames are not processed twice.
+Changing either the effect or the renderer rebuilds the session at the
+current position; returning to device rendering restores the original
+delivery unless the user picked a quality by hand. The FFI's
+`playTranscoded` carries the effect id; a player that renders on the
+server simply passes it. The web's server-renderer policy is unchanged.
+
+## D-318 — visual tagging is opt-in per library, models download on demand
+
+2026-12-04 (owner, "not the default, activatable in the interface").
+JoyTag/Haruka-style visual tagging ships off: a library's tagger is
+`off` until the operator picks `joytag` or `haruka` in the library
+settings, and the model artifacts download from HuggingFace on first
+use rather than riding in the install. Manager attempts are refused
+(400); it is an operator's choice because it costs disk, download and
+GPU/CPU. Tagging runs over `POST /api/library/tag` and per item over
+`POST /api/catalog/{id}/tag`, and a library with a visual tagger stops
+inheriting the noisy scraped genres from integration imports — the
+synopsis and existing canonical visual tags, posters and covers are
+kept. The import overlay's item id joins paths the way the scan walks
+them, or the overlay and the scan disagree on Windows and the
+enrichment reads as missing.
