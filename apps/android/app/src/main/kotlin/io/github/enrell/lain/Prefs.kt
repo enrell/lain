@@ -32,10 +32,20 @@ class Prefs(private val sp: SharedPreferences) {
         get() = sp.getBoolean("library_shelves", true)
         set(v) = sp.edit().putBoolean("library_shelves", v).apply()
 
+    /** When the app last ceased to be visible (ms); 0 while visible. Used only for the private-library absence seal. */
+    var backgroundedAt: Long
+        get() = sp.getLong("backgrounded_at", 0)
+        set(v) = sp.edit().putLong("backgrounded_at", v).apply()
+
     /** The video effect used last in the player (a preset id). */
     var videoEffect: String
         get() = sp.getString("video_effect", "off") ?: "off"
         set(v) = sp.edit().putString("video_effect", v).apply()
+
+    /** Where Anime4K runs: `device` (Media3/OpenGL) or `server` (the RTX/GPU in the transcode). */
+    var videoEffectRenderer: String
+        get() = sp.getString("video_effect_renderer", "device") ?: "device"
+        set(v) = sp.edit().putString("video_effect_renderer", v).apply()
 
     /** How far a skip goes, in seconds; 0 leaves it to the title's length. */
     var skipSec: Int

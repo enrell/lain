@@ -87,6 +87,7 @@ internal class PlayerUi(prefs: Prefs) {
     // Where a seek that needs a new session is headed, until it plays.
     var pendingSec by mutableStateOf<Double?>(null)
     var effect by mutableStateOf(VideoEffect.of(prefs.videoEffect))
+    var effectRenderer by mutableStateOf(prefs.videoEffectRenderer)
     var effectError by mutableStateOf<String?>(null)
     var effectsOn by mutableStateOf(false)
     var skipChoice by mutableStateOf(prefs.skipSec)
