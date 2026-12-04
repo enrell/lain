@@ -3,7 +3,7 @@
 All notable changes to the Lain media server are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
-## [Unreleased]
+## [0.4.0] - 2026-12-04
 
 ### Added
 - **Visual tagging** (JoyTag/Haruka): libraries can opt into visual tag
