@@ -199,6 +199,14 @@ pub fn plan_v3(
     p.resolve_video(req, caps)?;
     p.resolve_audio(req, &settings)?;
     p.resolve_filters(caps);
+    // An effect session encodes at a few times realtime, so the 6 s
+    // default segment dominates its startup latency: the first segment
+    // only exists once six seconds of video are encoded. Two seconds
+    // opens playback about a third sooner; the tighter GOP costs some
+    // bitrate, an acceptable trade the operator cannot tune per session.
+    if !p.effect.is_empty() && p.settings.hls_segment_seconds > 2 {
+        p.settings.hls_segment_seconds = 2;
+    }
     p.method = if p.copy_video && p.copy_audio { "remux".into() } else { "transcode".into() };
     if let Some(pol) = &req.policy {
         if p.method == "remux" && !pol.allow_remux {
@@ -1217,6 +1225,8 @@ mod tests {
         assert_eq!((p.width, p.height), (1920, 1080));
         assert_eq!(p.filters, vec!["libplacebo=custom_shader_path=__EFFECT_FILE__:w=1920:h=1080:format=yuv420p"]);
         assert!(p.reasons.contains(&"video effect (anime4k-a)".to_string()));
+        // Effect sessions open playback sooner with short segments.
+        assert_eq!(p.settings.hls_segment_seconds, 2);
 
         // A quality box bounds the output; burned text is drawn after it.
         let mut q = rq.clone();

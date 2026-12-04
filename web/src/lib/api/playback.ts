@@ -131,6 +131,10 @@ export const playback = {
 	/** Subtitle files next to the media (A-29), served as WebVTT by index. */
 	sidecars: (id: string) =>
 		request<{ sidecars: SidecarTrack[] }>(`/api/items/${encodeURIComponent(id)}/sidecars`),
-	sidecarUrl: (id: string, token: string | null, index: number) =>
-		mediaUrl(`/api/items/${encodeURIComponent(id)}/sidecars/${index}`, token)
+	sidecarUrl: (id: string, token: string | null, index: number, startSec = 0) =>
+		mediaUrl(
+			`/api/items/${encodeURIComponent(id)}/sidecars/${index}`,
+			token,
+			startSec > 0 ? { start_sec: startSec.toFixed(3) } : {}
+		)
 };

@@ -13,7 +13,7 @@ use lain_server::logging::{self, Sink};
 use lain_server::service::{self, Action, Host, Spec};
 use lain_server::webui::WebAssets;
 
-use crate::args::{flag, has};
+use crate::args::{flag, flags, has};
 
 pub const DEFAULT_PORT: &str = "9360";
 
@@ -240,6 +240,34 @@ pub fn plugins(args: &[String]) -> Result<(), String> {
     let out = json!({"composition": app.registry.composition(), "providers": app.registry.providers()});
     app.shutdown();
     println!("{}", serde_json::to_string_pretty(&out).map_err(|e| e.to_string())?);
+    Ok(())
+}
+
+/// `lain tag`: inspect genre distribution or assign library visual tagger
+/// profiles on a stopped data dir (`--stats`, `--set LIB=PROFILE`).
+pub fn tag(args: &[String]) -> Result<(), String> {
+    let dir = data_dir(args)?;
+    let sets = flags(args, "set");
+    if !sets.is_empty() {
+        let mut pairs = Vec::with_capacity(sets.len());
+        for raw in sets {
+            let Some((lib, profile)) = raw.split_once('=') else {
+                return Err(format!("--set expects LIB=off|joytag|haruka, got {raw:?}"));
+            };
+            pairs.push((lib.trim().to_string(), profile.trim().to_string()));
+        }
+        let updated = lain_server::tagger::configure_profiles(&dir, &pairs)
+            .map_err(|e| format!("{e} (stop the server before editing the store directly)"))?;
+        for lib in updated {
+            let profile = if lib.tagger.is_empty() { "off" } else { lib.tagger.as_str() };
+            println!("{} ({}) -> tagger={profile}", lib.name, lib.id);
+        }
+    }
+    if has(args, "stats") || flags(args, "set").is_empty() {
+        let report = lain_server::tagger::stats(&dir)
+            .map_err(|e| format!("{e} (is the server running? stop it or query GET /api/library/tag)"))?;
+        println!("{}", serde_json::to_string_pretty(&report).map_err(|e| e.to_string())?);
+    }
     Ok(())
 }
 

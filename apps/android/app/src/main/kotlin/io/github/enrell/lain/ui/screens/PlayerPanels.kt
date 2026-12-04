@@ -214,6 +214,18 @@ internal fun BoxScope.PlaybackPanel(ui: PlayerUi, moves: PlayerMoves, model: Pla
             ui.skipChoice = SKIP_CHOICES[i]
             graph.prefs.skipSec = ui.skipChoice
         }
+        // A server-rendered effect is baked into the transcode, so a pick
+        // (of effect or of where it renders) rebuilds the session at the
+        // viewer's position; a device effect is a live shader and needs no
+        // rebuild. Going back to the device restores the original delivery
+        // unless a quality choice still needs the session.
+        val applyEffectChange: () -> Unit = {
+            if (src != null && src.kind != SourceKind.OFFLINE) {
+                ui.pendingSec = moves.nowSec()
+                val serverSide = ui.effectRenderer == "server" && ui.effect != VideoEffect.Off
+                if (serverSide || state.quality.isNotEmpty()) model.rebuild(moves.nowSec()) else model.original(moves.nowSec())
+            }
+        }
         PickRow(
             stringResource(R.string.player_effects),
             ui.effect.label,
@@ -222,6 +234,24 @@ internal fun BoxScope.PlaybackPanel(ui: PlayerUi, moves: PlayerMoves, model: Pla
             ui.effectError = null
             ui.effect = VideoEffect.entries[i]
             graph.prefs.videoEffect = ui.effect.id
+            applyEffectChange()
+        }
+        if (ui.effect != VideoEffect.Off) {
+            PickRow(
+                stringResource(R.string.player_effect_renderer),
+                stringResource(if (ui.effectRenderer == "server") R.string.player_effect_server else R.string.player_effect_device),
+                listOf(
+                    stringResource(R.string.player_effect_device) to (ui.effectRenderer != "server"),
+                    stringResource(R.string.player_effect_server) to (ui.effectRenderer == "server"),
+                ),
+            ) { i ->
+                val pick = if (i == 1) "server" else "device"
+                if (pick != ui.effectRenderer) {
+                    ui.effectRenderer = pick
+                    graph.prefs.videoEffectRenderer = pick
+                    applyEffectChange()
+                }
+            }
         }
         ui.effectError?.let { Text(stringResource(R.string.player_effect_failed, it), color = l.danger, fontSize = 12.sp, lineHeight = 16.sp) }
         Text(stringResource(R.string.player_effects_hint), Modifier.padding(bottom = 4.dp), color = l.muted, fontSize = 12.sp, lineHeight = 16.sp)

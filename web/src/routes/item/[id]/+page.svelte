@@ -50,6 +50,8 @@
 	import { formatBytes, formatDate, formatLength, formatRelative, formatTime, timeLeft } from '$lib/utilities/format';
 	import { progressRatio } from '$lib/utilities/progress';
 	import { loadPreferredPlayer, playbackHref, playExternalClick, type PreferredPlayer } from '$lib/player/external-player';
+	import { loadEffectsPolicy, resolveEffect, serverEffectFor } from '$lib/player/effects-policy';
+	import { reportCopyCodecs } from '$lib/utilities/capabilities';
 	import { isReadable } from '$lib/reader/kinds';
 	import ComicInfoPanel from '$lib/components/reader/ComicInfoPanel.svelte';
 	import BookInfoPanel from '$lib/components/reader/BookInfoPanel.svelte';
@@ -97,7 +99,7 @@
 	const backdropSrc = $derived(
 		enrichment?.cover ||
 			enrichment?.poster ||
-			(item ? api.thumbnail.url(item.id, session.token, { at: 30, width: 960 }) : '')
+			(item ? api.thumbnail.url(item.id, session.token, { at: 'auto', width: 960 }) : '')
 	);
 
 	// The picture's size, as people name it (1080p), from the file's own video stream.
@@ -151,6 +153,7 @@
 			progressMap = new Map(allProgress.map((p) => [p.item_id, p]));
 			progress = progressMap.get(it.id) ?? null;
 			series = eps.items.length > 1 ? groupFromEpisodes(eps.items) : null;
+			void prewarmEffectSession();
 			if (isReadable(it.kind) && !quiet) {
 				void api.reader
 					.pages(it.id)
@@ -172,6 +175,55 @@
 		} finally {
 			if (mine === loads) loading = false;
 		}
+	}
+
+	/*
+	 * Server-rendered video effects (D-274) transcode, and a transcode's
+	 * first segment takes a second or two of encode no matter how fast the
+	 * GPU is. When the viewer's policy renders effects on the server this
+	 * page warms the session the player will ask for — same file, same
+	 * start position, same default options, so the server's session key
+	 * comes out identical and the player joins instead of starting over.
+	 * The warm start holds no viewer id: if the title is never played the
+	 * throttle pauses the encode within half a minute of output and the
+	 * idle timeout reclaims the runner soon after, so a browse that goes
+	 * nowhere costs a bounded slice of GPU, not a stream slot.
+	 * Personalized starts (a remembered audio or embedded subtitle pick)
+	 * produce a different key; the warm session is simply unused then.
+	 */
+	let prewarmed = '';
+	async function prewarmEffectSession(): Promise<void> {
+		const it = item;
+		const pl = plan;
+		if (!session.user || !it || !pl?.available || reading || away || prewarmed === it.id) return;
+		if (preferredPlayer !== 'browser') return;
+		const policy = loadEffectsPolicy(session.user.id);
+		if ((policy.renderOn ?? 'client') !== 'server') return;
+		const stream = (pl.streams ?? []).find((st) => st.type === 'video');
+		const preset = resolveEffect(policy, {
+			libraryId: it.library_id,
+			libraryType: library?.type ?? '',
+			streamIndex: stream?.index ?? 0,
+			height: stream?.height ?? 0
+		});
+		if (preset === 'off') return;
+		let offered: string[] | undefined;
+		try {
+			offered = (await api.playback.options()).effects;
+		} catch {
+			return;
+		}
+		const effect = serverEffectFor('server', preset, offered);
+		if (!effect) return;
+		prewarmed = it.id;
+		const copy = reportCopyCodecs(stream);
+		void api.playback
+			.startTranscode(it.id, {
+				video_effect: effect,
+				start_sec: resumeAt || undefined,
+				video_copy_codecs: copy.length > 0 ? copy : undefined
+			})
+			.catch(() => undefined);
 	}
 
 	onMount(() => {

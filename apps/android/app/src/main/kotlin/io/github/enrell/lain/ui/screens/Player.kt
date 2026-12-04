@@ -192,6 +192,7 @@ fun PlayerScreen(
             trackPrefs = trackPrefs,
             // A session carries one audio stream: it starts in the title's, not only the account's.
             audioLanguage = { transcodeAudioLanguage(trackPrefs, rememberedOf(graph.prefs, tracksKey)) },
+            serverVideoEffect = { if (graph.prefs.videoEffectRenderer == "server") graph.prefs.videoEffect else "" },
         )
     }
     val stateRef = model.state.collectAsState()
@@ -350,9 +351,9 @@ fun PlayerScreen(
         if (src != null && src.kind != SourceKind.OFFLINE && ui.board == null) ui.board = graph.storyboard(itemId)
     }
     // The video effect: Media3 runs the shaders on each decoded frame.
-    LaunchedEffect(ui.effect, src != null) {
+    LaunchedEffect(ui.effect, ui.effectRenderer, src != null) {
         if (src == null) return@LaunchedEffect
-        if (ui.effect == VideoEffect.Off) {
+        if (ui.effect == VideoEffect.Off || ui.effectRenderer == "server") {
             if (ui.effectsOn) player.setVideoEffects(emptyList())
             ui.effectsOn = false
         } else {

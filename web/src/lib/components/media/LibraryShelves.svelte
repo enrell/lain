@@ -1,168 +1,141 @@
 <script lang="ts">
-	// The Library page's front: one shelf per library, newest first, so
-	// collections of different kinds are not poured into one grid. A shelf
-	// opens its library, where sorting and genres live.
+	// The Library page's front: one full-bleed card per library in a grid,
+	// so every category is reachable in one click or key (1..9) without scrolling.
 	import { onMount, type Snippet } from 'svelte';
+	import { goto } from '$app/navigation';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
-	import { api } from '$lib/api';
-	import type { Library, Progress } from '$lib/api/types';
+	import type { Library } from '$lib/api/types';
 	import Skeleton from '$lib/components/primitives/Skeleton.svelte';
-	import { guessFrame, settleFrame } from '$lib/stores/frames';
-	import { enrichmentCache } from '$lib/stores/media-cache.svelte';
-	import { cardShape, type Shape } from '$lib/stores/shapes.svelte';
+	import { cardPicture } from '$lib/stores/frames';
+	import { enrichmentCache, ensureEnrichments } from '$lib/stores/media-cache.svelte';
 	import { listTitles } from '$lib/stores/titles';
-	import type { SeriesGroup } from '$lib/utilities/grouping';
-	import { scrollEdges } from '$lib/utilities/scroll-edges';
 	import { t } from '$lib/i18n';
-	import MediaCard from './MediaCard.svelte';
-	import { RAIL, railWidth } from './grid';
-	import Rail from './Rail.svelte';
-	import ShowCard from './ShowCard.svelte';
 
-	const SHOWN = 14;
+	let {
+		libraries,
+		view
+	}: {
+		libraries: Library[];
+		/** The view switch, kept in reach in the sticky band. */
+		view?: Snippet;
+	} = $props();
 
-	let { libraries, view }: { libraries: Library[]; /** The view switch, kept in reach in the sticky band. */ view?: Snippet } = $props();
-
-	interface Shelf {
-		groups: SeriesGroup[];
-		/** Whether the library has titles past these. */
-		more: boolean;
+	interface Card {
+		cover: string;
+		total: number;
 		failed: boolean;
-		/** Guessed when the shelf is drawn, checked once against its pictures, then kept (see `guessFrame`). */
-		frame: Shape;
 	}
-	let shelves = $state<Record<string, Shelf>>({});
-	let progressMap = $state<Map<string, Progress>>(new Map());
+	let cards = $state<Record<string, Card>>({});
 
 	async function load(lib: Library): Promise<void> {
 		try {
-			// The newest titles, each with all of its files (D-283; see `listTitles`).
-			const page = await listTitles({ libraryId: lib.id, limit: SHOWN, sort: 'recent' });
-			const groups = page.groups;
-			// A card needs its picture's overlay only; a long show's every episode
-			// would not fit in one request. Drawn without waiting for a picture,
-			// then checked once: the frame changes only if the guess was wrong.
-			const frame = await guessFrame(groups);
-			shelves[lib.id] = { groups, more: page.total < 0 ? true : page.total > groups.length, failed: false, frame };
-			void settleFrame(groups).then((settled) => {
-				if (settled !== frame) shelves[lib.id].frame = settled;
-			});
+			const page = await listTitles({ libraryId: lib.id, limit: 1, sort: 'recent' });
+			const first = page.groups[0]?.items[0];
+			if (first) await ensureEnrichments([first.id]);
+			const cover = first ? cardPicture(first, enrichmentCache.get(first.id) ?? null) : '';
+			cards[lib.id] = {
+				cover,
+				total: page.total >= 0 ? page.total : page.groups.length,
+				failed: false
+			};
 		} catch {
-			shelves[lib.id] = { groups: [], more: false, failed: true, frame: 'portrait' };
+			cards[lib.id] = { cover: '', total: 0, failed: true };
+		}
+	}
+
+	function onKey(e: KeyboardEvent): void {
+		if (e.ctrlKey || e.metaKey || e.altKey) return;
+		const target = e.target as HTMLElement | null;
+		if (target && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))) return;
+		if (document.querySelector('[role="dialog"]')) return;
+		if (e.key >= '1' && e.key <= '9') {
+			const lib = libraries[Number(e.key) - 1];
+			if (lib) {
+				e.preventDefault();
+				void goto(`/library/${lib.id}`);
+			}
 		}
 	}
 
 	onMount(() => {
 		for (const lib of libraries) void load(lib);
-		void api.me
-			.continueWatching()
-			.then((list) => (progressMap = new Map(list.map((p) => [p.item_id, p]))))
-			.catch(() => {});
 	});
 
 	let scrollY = $state(0);
 </script>
 
-<svelte:window bind:scrollY />
+<svelte:window bind:scrollY onkeydown={onKey} />
 
-<!-- Where each shelf is and the view switch, under the header at every
-     scroll position: the switch used to scroll away with the page top. The
-     row is as tall as the first row of All titles' bar (LibraryBrowser), so
-     the switch stands at one place in both views. On a phone the names get
-     a row of their own under it, as All titles' count and filters do: beside
-     the switch the fourth name was cut. -->
 <div
 	class={[
-		'sticky top-12 z-20 -mx-5 mb-6 box-content flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 bg-background px-5 py-2 transition-shadow sm:-mx-3 sm:min-h-10 sm:flex-nowrap sm:px-3 md:top-20',
+		'sticky top-12 z-20 -mx-5 mb-6 box-content flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1 bg-background px-5 py-2 transition-shadow sm:-mx-3 sm:min-h-10 sm:flex-nowrap sm:px-3 md:top-20',
 		scrollY > 40 ? 'shadow-[0_12px_16px_-12px_rgba(0,0,0,0.9)]' : ''
 	].join(' ')}
 >
-	<p class="text-sm text-muted sm:hidden">{t('library.shelfCount', { count: libraries.length })}</p>
-	<!-- More names than room: the row scrolls, and fades where names are
-	     hidden, at its end at rest and at its start once moved. -->
-	<nav
-		class="edge-fade -my-2 flex min-w-0 flex-1 items-center gap-1 overflow-x-auto py-2 no-scrollbar max-sm:order-last max-sm:basis-full"
-		aria-label={t('library.shelves')}
-		{@attach scrollEdges(undefined, '2rem')}
-	>
-		<!-- A thumb's height on a phone: as a line of small capitals the jumps were slivers to hit. -->
-		{#each libraries as lib (lib.id)}
-			<a
-				href={`#shelf-${lib.id}`}
-				class="shrink-0 rounded-md px-2 py-1.5 font-mono text-[11px] uppercase tracking-[0.14em] text-muted transition-colors first:-ml-2 hover:bg-surface-hover hover:text-foreground max-md:inline-flex max-md:min-h-10 max-md:items-center max-md:active:bg-surface-hover"
-			>
-				{lib.name}
-			</a>
-		{/each}
-	</nav>
+	<p class="font-mono text-[11px] uppercase tracking-[0.14em] text-muted">
+		{t('library.shelfCount', { count: libraries.length })}
+	</p>
 	{@render view?.()}
 </div>
 
-<div class="space-y-12 md:space-y-14">
-	{#each libraries as lib (lib.id)}
-		{@const shelf = shelves[lib.id]}
-		{@const frame = shelf?.frame ?? 'portrait'}
-		<!-- Lands below the header and the band when jumped to. -->
-		<section id={`shelf-${lib.id}`} class="scroll-mt-28 space-y-4 md:scroll-mt-40" aria-labelledby={`shelf-title-${lib.id}`}>
-			<div class="flex items-baseline justify-between gap-4">
-				<h2 id={`shelf-title-${lib.id}`} class="min-w-0">
-					<a
-						href={`/library/${lib.id}`}
-						class="section-title group/title flex items-center gap-1 hover:text-accent"
-					>
-						<span class="truncate">{lib.name}</span>
-						<ChevronRight class="size-4 shrink-0 text-muted transition-transform group-hover/title:translate-x-0.5" aria-hidden="true" />
-					</a>
-				</h2>
-				{#if shelf && !shelf.failed}
-					<a href={`/library/${lib.id}`} class="inline-flex min-h-11 shrink-0 items-center gap-1 md:min-h-6 text-sm text-foreground/70 transition-colors hover:text-foreground">
-						{t('library.viewAll')} <ChevronRight class="size-3.5" aria-hidden="true" />
-					</a>
+<section aria-label={t('library.shelves')}>
+	<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 md:gap-5">
+		{#each libraries as lib, idx (lib.id)}
+			{@const card = cards[lib.id]}
+			<a
+				href={`/library/${lib.id}`}
+				class="group relative flex aspect-[16/10] flex-col justify-between overflow-hidden rounded-xl bg-surface p-5 ring-1 ring-white/10 transition duration-300 ease-out hover:-translate-y-0.5 hover:ring-white/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:p-6"
+			>
+				{#if !card}
+					<Skeleton class="absolute inset-0 rounded-none" />
+				{:else if card.cover}
+					<img
+						src={card.cover}
+						alt=""
+						aria-hidden="true"
+						loading="eager"
+						decoding="async"
+						referrerpolicy="no-referrer"
+						class="absolute inset-0 size-full object-cover opacity-65 transition-transform duration-500 ease-out group-hover:scale-105 group-hover:opacity-80"
+					/>
 				{/if}
-			</div>
-			{#if !shelf}
-				<div class={['flex gap-3.5 overflow-hidden md:gap-4', RAIL.portrait].join(' ')}>
-					{#each Array(6) as _}<Skeleton class="aspect-[2/3] w-[var(--card-w)] shrink-0 rounded-xl" />{/each}
-				</div>
-			{:else if shelf.failed}
-				<p class="text-sm text-muted">{t('library.shelfFailed')}</p>
-			{:else if shelf.groups.length === 0}
-				<p class="text-sm text-muted">{t('library.shelfEmpty')}</p>
-			{:else}
-				<!-- Through the gutter to the window's edge, as MediaRow's rails. -->
-				<Rail class={['pt-1', RAIL[frame]].join(' ')}>
-					{#each shelf.groups as group, i (group.key)}
-						<!-- Each title in its own picture's shape, as tall as the shelf's frame. -->
-						{@const shape = cardShape(group, (id) => enrichmentCache.get(id))}
-						<div class="shrink-0 snap-start" style={railWidth(shape)}>
-							{#if group.count > 1}
-								<ShowCard
-									{group}
-									frame={shape}
-									progressOf={(id) => progressMap.get(id)}
-									priority={i < 4}
-								/>
-							{:else}
-								<MediaCard
-									item={group.items[0]}
-									single
-									enrichment={enrichmentCache.get(group.items[0].id) ?? null}
-									progress={progressMap.get(group.items[0].id) ?? null}
-									frame={shape}
-								/>
-							{/if}
-						</div>
-					{/each}
-					{#if shelf.more}
-						<a
-							href={`/library/${lib.id}`}
-							class="flex h-[calc(var(--card-w)/var(--r))] w-28 shrink-0 snap-start items-center justify-center rounded-xl border border-dashed border-line text-sm text-muted transition-colors hover:border-white/25 hover:text-foreground"
-						>
-							{t('library.seeAll')}
-						</a>
+				<div
+					class="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-black/15"
+					aria-hidden="true"
+				></div>
+				<div class="relative flex items-start justify-between gap-2">
+					<span class="font-mono text-[11px] uppercase tracking-[0.16em] text-white/70">
+						{lib.type || t('nav.library')}
+					</span>
+					{#if idx < 9}
+						<kbd class="hidden border-white/20 bg-black/45 text-white/80 backdrop-blur-sm md:inline-flex">
+							{idx + 1}
+						</kbd>
 					{/if}
-				</Rail>
-			{/if}
-		</section>
-	{/each}
-</div>
+				</div>
+				<div class="relative flex items-end justify-between gap-3">
+					<div class="min-w-0">
+						<h2 class="truncate text-xl font-semibold tracking-tight text-white group-hover:text-accent sm:text-2xl">
+							{lib.name}
+						</h2>
+						<p class="mt-1 text-sm text-white/75">
+							{#if !card}
+								&nbsp;
+							{:else if card.failed}
+								{t('library.shelfFailed')}
+							{:else if card.total === 0}
+								{t('library.shelfEmpty')}
+							{:else}
+								{t('library.titleCount', { count: card.total })}
+							{/if}
+						</p>
+					</div>
+					<ChevronRight
+						class="size-5 shrink-0 text-white/65 transition-transform group-hover:translate-x-0.5 group-hover:text-white"
+						aria-hidden="true"
+					/>
+				</div>
+			</a>
+		{/each}
+	</div>
+</section>

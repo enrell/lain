@@ -42,6 +42,8 @@ class AppGraph(context: Context) {
         override fun sizeOf(key: String, value: ImageBitmap) = value.width * value.height * 4
     }
     private val artDir = File(context.cacheDir, "art").apply { mkdirs() }
+    @Volatile private var artEpoch = 0
+    private val artWriteLock = Any()
 
     /** A few fetches at a time: a fast scroll must not queue a hundred requests ahead of what is on screen. */
     private val artGate = Semaphore(6)
@@ -56,18 +58,21 @@ class AppGraph(context: Context) {
      */
     suspend fun art(itemId: String): ImageBitmap? {
         art.get(itemId)?.let { return it }
+        val epoch = artEpoch
         val file = File(artDir, itemId.replace(Regex("[^A-Za-z0-9_-]"), "_"))
         val bmp = withContext(Dispatchers.IO) {
             val fresh = file.isFile && System.currentTimeMillis() - file.lastModified() < ART_TTL_MS
             val bytes = if (fresh) {
                 runCatching { file.readBytes() }.getOrNull()
             } else {
-                artGate.withPermit { runCatching { core.thumbnail(itemId) }.getOrNull() }?.also { runCatching { file.writeBytes(it) } }
-                    // Unreachable server: an old copy is better than a blank card.
-                    ?: runCatching { file.takeIf { it.isFile }?.readBytes() }.getOrNull()
+                val fetched = artGate.withPermit { runCatching { core.thumbnail(itemId) }.getOrNull() }
+                synchronized(artWriteLock) {
+                    if (epoch != artEpoch) null else fetched?.also { runCatching { file.writeBytes(it) } }
+                } ?: runCatching { file.takeIf { it.isFile && epoch == artEpoch }?.readBytes() }.getOrNull()
             }
-            bytes?.let { decode(it, 480) }
+            if (epoch != artEpoch) null else bytes?.let { decode(it, 480) }
         } ?: return null
+        if (epoch != artEpoch) return null
         art.put(itemId, bmp)
         // Cards take the shape of their picture; learned here, off composition.
         io.github.enrell.lain.ui.screens.Shapes.record(itemId, bmp.width, bmp.height)
@@ -131,6 +136,30 @@ class AppGraph(context: Context) {
         return scope.async(Dispatchers.IO) {
             runCatching { core.frame(itemId, atSec.toDouble(), 320u) }.getOrNull()?.let { decode(it, 320) }?.also { frames.put(key, it) }
         }.await()
+    }
+
+    /** Clears decoded art and preview frames in memory, plus the app-level disk art cache. */
+    fun clearTransientMedia() {
+        artEpoch++
+        synchronized(artWriteLock) {
+            art.evictAll()
+            boards.evictAll()
+            ambient.evictAll()
+            frames.evictAll()
+            artDir.listFiles()?.forEach { runCatching { it.delete() } }
+        }
+    }
+
+    /**
+     * Purges the server snapshot's private-library rows in the Rust core and
+     * every transient image this app decoded from them. Art is cleared as a
+     * class because the file cache is keyed only by item id and a missed
+     * private frame is worse than fetching public art again.
+     */
+    fun purgePrivateCaches(): Long {
+        val removed = runCatching { core.purgePrivateCache() }.getOrDefault(0L)
+        clearTransientMedia()
+        return removed
     }
 
     fun savePolicy(p: OfflinePolicy) {

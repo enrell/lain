@@ -79,7 +79,11 @@ class PlayerModel(
      * pick made while the file played directly holds when a session takes over.
      */
     private val audioLanguage: () -> String = { "" },
+    /** Effect id when the server should render it into a transcode; empty renders on this device. */
+    private val serverVideoEffect: () -> String = { "" },
 ) {
+    private fun renderedEffect(): String = serverVideoEffect().takeIf { it.isNotEmpty() && it != "off" } ?: ""
+
     /** The decode claim; narrowed when a decoder fails on something it claimed. */
     private var claim = failedBefore.fold(caps) { c, family -> withoutFamily(c, family) }
 
@@ -99,8 +103,8 @@ class PlayerModel(
                 val audio = first.audioStream ?: audioIn(first.audio, language)
                 val retune = audio != null && audioNeedsSession(first, audio, trackPrefs)
                 // A file kept on the device is never converted; otherwise the chosen quality from the same place.
-                val src = if ((quality.isNotEmpty() || retune) && first.kind != SourceKind.OFFLINE) {
-                    runCatching { core.playTranscoded(itemId, first.startSec, quality, null, audio) }.getOrNull()?.let {
+                val src = if ((quality.isNotEmpty() || retune || renderedEffect().isNotEmpty()) && first.kind != SourceKind.OFFLINE) {
+                    runCatching { core.playTranscoded(itemId, first.startSec, quality, null, audio, renderedEffect()) }.getOrNull()?.let {
                         if (first.kind == SourceKind.HLS && first.session.isNotEmpty()) runCatching { core.stopTranscode(itemId, first.session) }
                         _state.update { s -> s.copy(quality = quality) }
                         it.copy(durationSec = it.durationSec ?: first.durationSec, subtitles = first.subtitles, audio = first.audio)
@@ -170,6 +174,7 @@ class PlayerModel(
      */
     /** Back to the delivery the server first chose (the file itself, when the device plays it), from [fromSec]. */
     fun original(fromSec: Double) {
+        if (renderedEffect().isNotEmpty()) return rebuild(fromSec, quality = "")
         val previous = _state.value.source
         _state.update { it.copy(loading = true, error = null, quality = "") }
         scope.launch {
@@ -193,7 +198,7 @@ class PlayerModel(
         _state.update { it.copy(loading = true, error = null, quality = quality, burnStream = burnStream) }
         scope.launch {
             try {
-                val src = core.playTranscoded(itemId, fromSec.coerceAtLeast(0.0), quality, burnStream, audioStream)
+                val src = core.playTranscoded(itemId, fromSec.coerceAtLeast(0.0), quality, burnStream, audioStream, renderedEffect())
                 stopSession(previous)
                 _state.update {
                     it.copy(

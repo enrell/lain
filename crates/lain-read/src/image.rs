@@ -154,6 +154,44 @@ pub fn sniff(b: &[u8], max_side: u32) -> Option<&'static str> {
     })
 }
 
+/// Decodes a JPEG into packed 8-bit RGB (`width * height * 3` bytes).
+/// Returns `None` on invalid or empty input.
+pub fn decode_jpeg_rgb(data: &[u8]) -> Option<(u32, u32, Vec<u8>)> {
+    let decoded = lain_pdf::codec::jpeg::decode(data).ok()?;
+    if decoded.width == 0 || decoded.height == 0 {
+        return None;
+    }
+    let rgb = match decoded.kind {
+        lain_pdf::codec::jpeg::ColorKind::Rgb => decoded.data,
+        lain_pdf::codec::jpeg::ColorKind::Gray => {
+            let mut out = Vec::with_capacity(decoded.data.len() * 3);
+            for &g in &decoded.data {
+                out.extend_from_slice(&[g, g, g]);
+            }
+            out
+        }
+        lain_pdf::codec::jpeg::ColorKind::Cmyk => {
+            let mut out = Vec::with_capacity((decoded.data.len() / 4) * 3);
+            for px in decoded.data.as_chunks::<4>().0 {
+                let (c, m, y, k) = (px[0] as u16, px[1] as u16, px[2] as u16, px[3] as u16);
+                let (r, g, b) = if decoded.adobe {
+                    ((c * k) / 255, (m * k) / 255, (y * k) / 255)
+                } else {
+                    (((255 - c) * (255 - k)) / 255, ((255 - m) * (255 - k)) / 255, ((255 - y) * (255 - k)) / 255)
+                };
+                out.extend_from_slice(&[r as u8, g as u8, b as u8]);
+            }
+            out
+        }
+    };
+    Some((decoded.width, decoded.height, rgb))
+}
+
+/// Encodes an RGB24 buffer into a baseline JPEG (tests and fixtures).
+pub fn test_jpeg_rgb(w: u32, h: u32, rgb: &[u8]) -> Vec<u8> {
+    lain_pdf::codec::jpeg::encode(rgb, w, h, 3, 85).unwrap_or_default()
+}
+
 /// A valid grayscale PNG of the given size (tests and fixtures).
 pub fn test_png(w: u32, h: u32) -> Vec<u8> {
     fn chunk(out: &mut Vec<u8>, kind: &[u8], data: &[u8]) {
@@ -238,5 +276,20 @@ mod tests {
         let body = [0, 0, 0, 0, 0xff, 0x2f, 0, 0x1f, 0, 0];
         assert_eq!(sniff(&webp(b"VP8X", &body), 4096), None, "12288 px wide");
         assert_eq!(dimensions(&test_png(3, 4), "image/jpeg"), (3, 4), "content wins over the name");
+    }
+
+    #[test]
+    fn decodes_jpeg_to_rgb() {
+        let mut raw = Vec::new();
+        for i in 0..(8 * 8) {
+            raw.push((i * 3) as u8);
+            raw.push(100);
+            raw.push(200);
+        }
+        let jpg = lain_pdf::codec::jpeg::encode(&raw, 8, 8, 3, 85).unwrap();
+        let (w, h, rgb) = decode_jpeg_rgb(&jpg).unwrap();
+        assert_eq!((w, h), (8, 8));
+        assert_eq!(rgb.len(), 8 * 8 * 3);
+        assert_eq!(decode_jpeg_rgb(b"not a jpeg"), None);
     }
 }

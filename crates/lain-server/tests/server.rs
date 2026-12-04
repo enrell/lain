@@ -63,6 +63,22 @@ impl Drop for Server {
     }
 }
 
+/// Windows briefly locks a directory the watcher or a scan is reading,
+/// so hiding a library folder can need a few attempts; elsewhere the
+/// first one lands.
+fn rename_when_free(from: &Path, to: &Path) {
+    for _ in 0..40 {
+        match std::fs::rename(from, to) {
+            Ok(()) => return,
+            Err(e) if cfg!(windows) && e.kind() == std::io::ErrorKind::PermissionDenied => {
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            Err(e) => panic!("rename {} -> {}: {e}", from.display(), to.display()),
+        }
+    }
+    std::fs::rename(from, to).unwrap();
+}
+
 fn cases_dir(suite: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../conformance/cases").join(suite)
 }
@@ -340,13 +356,13 @@ fn deleting_files_leaves_nothing_behind_and_says_what_it_did() {
 
     // The library's folder is away: nothing is deleted, and it is said.
     let away = dir.join("media.away");
-    std::fs::rename(&media, &away).unwrap();
+    rename_when_free(&media, &away);
     let (st, v) = call(&base, "DELETE", &format!("/api/items/{one}"), &admin, None);
     assert_eq!(
         (st, v["error"].as_str()),
         (409, Some("the library's folder cannot be reached, so nothing was deleted"))
     );
-    std::fs::rename(&away, &media).unwrap();
+    rename_when_free(&away, &media);
     let (_, v) = call(&base, "GET", &format!("/api/catalog/{one}"), &admin, None);
     assert!(v["missing"].is_null(), "{v}");
 

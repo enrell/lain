@@ -140,9 +140,16 @@ fn audio_in(streams: &[MediaStream], language: &str) -> Option<i64> {
 /// The selection for a transcode session: from `start`, at `quality`
 /// (empty: the server's choice), with the embedded subtitle `burn`
 /// burned in and the `audio` stream (none: the server's choice).
-fn selection(start: f64, quality: &str, burn: Option<i64>, audio: Option<i64>) -> TranscodeSelection {
+fn selection(
+    start: f64,
+    quality: &str,
+    burn: Option<i64>,
+    audio: Option<i64>,
+    video_effect: &str,
+) -> TranscodeSelection {
     TranscodeSelection {
         quality: quality.into(),
+        video_effect: video_effect.into(),
         audio_stream: audio,
         subtitle_stream: burn,
         subtitle_mode: if burn.is_some() { "burn".into() } else { String::new() },
@@ -212,7 +219,7 @@ pub(crate) async fn resolve(
     let duration = plan.duration_sec.or(known);
     if plan.mode == "transcode" {
         let audio_stream = audio_in(&plan.streams, &audio_language);
-        let session = hls(c, &item_id, selection(start, "", None, audio_stream)).await?;
+        let session = hls(c, &item_id, selection(start, "", None, audio_stream, "")).await?;
         let note = if plan.profile.is_empty() {
             "transcode · HLS".into()
         } else {
@@ -270,7 +277,7 @@ impl LainCore {
         let b = self.backend()?;
         self.run(async move {
             let c = &b.client;
-            let session = hls(c, &item_id, selection(start_sec, "", Some(stream), None)).await?;
+            let session = hls(c, &item_id, selection(start_sec, "", Some(stream), None, "")).await?;
             Ok(PlaySource {
                 kind: SourceKind::Hls,
                 url: c.hls_url(&item_id, &session)?,
@@ -301,12 +308,14 @@ impl LainCore {
         quality: String,
         burn_stream: Option<i64>,
         audio_stream: Option<i64>,
+        video_effect: String,
     ) -> Result<PlaySource, LainError> {
         let b = self.backend()?;
         self.run(async move {
             let c = &b.client;
             let start = start_sec.max(0.);
-            let session = hls(c, &item_id, selection(start, &quality, burn_stream, audio_stream)).await?;
+            let session =
+                hls(c, &item_id, selection(start, &quality, burn_stream, audio_stream, &video_effect)).await?;
             let mut note = String::from("transcode · HLS");
             if !quality.is_empty() {
                 note.push_str(" · ");
@@ -314,6 +323,10 @@ impl LainCore {
             }
             if burn_stream.is_some() {
                 note.push_str(" · subtitles burned in");
+            }
+            if !video_effect.is_empty() {
+                note.push_str(" · ");
+                note.push_str(&video_effect);
             }
             Ok(PlaySource {
                 kind: SourceKind::Hls,
@@ -438,12 +451,12 @@ mod tests {
 
     #[test]
     fn a_session_asks_for_its_audio_stream() {
-        let s = selection(-4., "720p", None, Some(2));
+        let s = selection(-4., "720p", None, Some(2), "");
         assert_eq!((s.audio_stream, s.quality.as_str(), s.start_sec), (Some(2), "720p", 0.));
         assert_eq!((s.subtitle_stream, s.subtitle_mode.as_str()), (None, ""));
         // On the wire: the field the server reads, and nothing when the server chooses.
         assert_eq!(serde_json::to_value(&s).unwrap()["audio_stream"], 2);
-        let burned = selection(90., "", Some(5), None);
+        let burned = selection(90., "", Some(5), None, "");
         assert_eq!((burned.subtitle_stream, burned.subtitle_mode.as_str()), (Some(5), "burn"));
         assert!(serde_json::to_value(&burned).unwrap().get("audio_stream").is_none());
     }

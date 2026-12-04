@@ -12,6 +12,7 @@ lain-api.workspace = true
 lain-core.workspace = true
 lain-probe.workspace = true
 lain-read.workspace = true
+lain-subtitle.workspace = true
 lain-store.workspace = true
 serde.workspace = true
 serde_json.workspace = true

@@ -33,7 +33,7 @@ use crate::roots::{self, Roots};
 use lain_ingest::{ScanEvent, Scanner, SourceWatch};
 
 /// The composition document version.
-pub const COMPOSITION_VERSION: u32 = 11;
+pub const COMPOSITION_VERSION: u32 = 12;
 
 /// `Composition::upgrade` adds capabilities a saved document lacks, but
 /// keeps the provider list of the ones it has (an operator's override).
@@ -89,7 +89,7 @@ fn adopt_new_providers(saved: &mut Composition, from: u32) {
 /// the bridges of `lain-bridge` (`lain component install`, P4). Every
 /// built-in provider runs in-process (D-236).
 pub const COMPONENT_SERVED: &[&str] =
-    &[lain_bridge::parser::MODEL_ID, lain_bridge::animesubs::ID, lain_bridge::anything::ID];
+    &[lain_bridge::parser::MODEL_ID, lain_bridge::animesubs::ID, lain_bridge::anything::ID, lain_bridge::tagger::ID];
 
 /// The default composition: everything the Rust server serves
 /// in-process (catalog, userstate, catalog population, identification,
@@ -152,6 +152,10 @@ pub fn default_composition() -> Composition {
     bindings.insert(
         lain_bridge::anything::CAP_ACQUIRE_EXTRACT.into(),
         Binding::new(BindingMode::OrderedMany, &[lain_bridge::anything::ID]),
+    );
+    bindings.insert(
+        lain_bridge::tagger::CAP_MEDIA_TAG.into(),
+        Binding::new(BindingMode::OrderedMany, &[lain_bridge::tagger::ID]),
     );
     Composition { version: COMPOSITION_VERSION, bindings }
 }
@@ -262,6 +266,8 @@ pub struct App {
     pub events: EventBus,
     /// Library scans (`/api/library/scan`) and the watch loop.
     pub scanner: Arc<Scanner>,
+    /// Visual media tagging controller (`/api/library/tag`).
+    pub tagger: crate::tagger::TagController,
     watch: bool,
     watch_provider: Arc<SourceWatch>,
     pub avatars: Avatars,
@@ -278,7 +284,9 @@ pub struct App {
     pub acquire: std::sync::OnceLock<Arc<lain_acquire::Manager>>,
     provisioner: Mutex<Option<Provisioner>>,
     watcher: Mutex<Option<notify::RecommendedWatcher>>,
-    stopping: Arc<AtomicBool>,
+    pub(crate) stopping: Arc<AtomicBool>,
+    background_started: AtomicBool,
+    pub(crate) thumb_maintaining: AtomicBool,
 }
 
 impl App {
@@ -415,6 +423,7 @@ impl App {
             modules: RwLock::new(ModuleSet::new(modules::builtin())),
             events: EventBus::new(),
             scanner,
+            tagger: crate::tagger::TagController::new(),
             watch: cfg.watch,
             watch_provider,
             media,
@@ -424,7 +433,10 @@ impl App {
             provisioner: Mutex::new(None),
             watcher: Mutex::new(None),
             stopping: Arc::new(AtomicBool::new(false)),
+            background_started: AtomicBool::new(false),
+            thumb_maintaining: AtomicBool::new(false),
         });
+        app.tagger.bind(&app);
         // A corrupt modules.json fails the boot (never silently
         // ignored); later edits that do not parse keep the last state.
         let doc = app.read_modules_doc()?;
@@ -544,10 +556,15 @@ impl App {
     /// Scan progress as `/api/events`: `scan-state` for everyone (the
     /// unreadable roots of private libraries only to admins), and
     /// `library-changed` `scanned` to who may see the library.
-    fn publish_scan(&self, ev: ScanEvent) {
+    fn publish_scan(self: &Arc<Self>, ev: ScanEvent) {
         if let ScanEvent::Enrich(st) = ev {
+            let done = st.state == "done";
             // Counts only, nothing about a library: everyone may hear it.
             self.events.publish(crate::events::Scope::All, "enrich-state", json!(st));
+            if done && self.background_started.load(Ordering::Relaxed) {
+                self.schedule_maintain_thumbnails();
+                self.schedule_tag_if_ready();
+            }
             return;
         }
         let (state, trigger, libraries, libraries_done, status) = match ev {
@@ -777,8 +794,42 @@ impl App {
         save_doc(&self.data_dir.join("composition.json"), &self.registry.composition())
     }
 
+    /// Starts a single-flight background thumbnail purge and local backfill pass.
+    pub(crate) fn schedule_maintain_thumbnails(self: &Arc<Self>) {
+        if self.stopping.load(Ordering::Relaxed)
+            || self.thumb_maintaining.compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire).is_err()
+        {
+            return;
+        }
+        let weak_thumbs = Arc::downgrade(self);
+        if std::thread::Builder::new()
+            .name("thumbnail-maintain".into())
+            .spawn(move || crate::watch::maintain_thumbnails(weak_thumbs))
+            .is_err()
+        {
+            self.thumb_maintaining.store(false, Ordering::Release);
+        }
+    }
+
+    /// Starts an incremental visual tagging pass when the tagger component is
+    /// healthy, at least one library has visual tagging configured, and the
+    /// operator has not manually stopped visual tagging.
+    pub(crate) fn schedule_tag_if_ready(&self) {
+        if self.stopping.load(Ordering::Relaxed)
+            || !self.background_started.load(Ordering::Relaxed)
+            || self.tagger.paused()
+        {
+            return;
+        }
+        let any_enabled = self.libraries.list().unwrap_or_default().iter().any(|l| l.tagger_model().is_some());
+        if any_enabled && self.registry.capability_healthy(lain_bridge::tagger::CAP_MEDIA_TAG) {
+            self.tagger.request(lain_api::TagRequest::default());
+        }
+    }
+
     /// Starts the component provisioner and the `modules.json` watch.
     pub fn start_background(self: &Arc<Self>) {
+        self.background_started.store(true, Ordering::Relaxed);
         let prov = Provisioner::new(&self.data_dir.join("plugins"), self.registry.clone());
         let weak: Weak<App> = Arc::downgrade(self);
         prov.on_change(move |c| {
@@ -807,6 +858,8 @@ impl App {
         if let Some(m) = self.acquire.get() {
             m.start();
         }
+        self.schedule_maintain_thumbnails();
+
         // ffmpeg is probed for a hardware backend off the boot path
         // (D-192): the first boot saves the policy with the best one, and a
         // later boot moves a policy nobody tuned to today's best (a GPU that

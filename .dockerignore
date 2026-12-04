@@ -10,6 +10,9 @@ site/
 scripts/
 .github/
 docs/
+tools/
+qa/
+apps/
 
 # frontend: dependencies and local build output never enter the context;
 # the Docker web stage builds from source. The embedded web tree is

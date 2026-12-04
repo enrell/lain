@@ -223,7 +223,15 @@ fn relative(lib: &Library, path: &str) -> Option<String> {
 /// absolute path, or by root-relative path for a library in a root.
 fn item_id(lib: &Library, rel: &str) -> String {
     let loc = if lib.root.is_empty() {
-        format!("{}/{rel}", lib.path.trim_end_matches('/'))
+        // The scan keys a path library by the walked path, which the OS
+        // joins with its own separator piece by piece; join the same way
+        // or the overlay lands under an id the scan never makes (Windows
+        // walks backslashes, and `dir/rel` never matches `dir\rel`).
+        let mut p = std::path::PathBuf::from(lib.path.trim_end_matches(['/', '\\']));
+        for part in rel.split('/') {
+            p.push(part);
+        }
+        p.to_string_lossy().into_owned()
     } else {
         match lib.root_path.trim_matches('/') {
             "" => rel.to_string(),
@@ -456,9 +464,19 @@ fn files_put(app: &App, req: &Req, _: &lain_auth::Verified) -> Reply {
     }
     // The overlay is keyed by the id the scan will give the file, so it
     // is there whether the scan has seen the file yet or not.
+    let visual_tagger = lib.tagger_model().is_some();
     let mut described = 0;
     for (rel, rec) in &recs {
-        if rec.genres.is_empty() && rec.synopsis.is_empty() {
+        let id = item_id(&lib, rel);
+        let existing = lain_metadata::store::get(&app.store, &id);
+        let genres = if visual_tagger {
+            // Libraries with a visual tagger ignore scraped integration tags
+            // and keep canonical model tags once written.
+            existing.as_ref().map(|e| e.genres.clone()).unwrap_or_default()
+        } else {
+            rec.genres.clone()
+        };
+        if genres.is_empty() && rec.synopsis.is_empty() {
             continue;
         }
         let overlay = MetadataRecord {
@@ -466,11 +484,13 @@ fn files_put(app: &App, req: &Req, _: &lain_auth::Verified) -> Reply {
             remote_id: rel.clone(),
             title: rec.title.clone(),
             year: rec.year,
-            genres: rec.genres.clone(),
+            genres,
             synopsis: rec.synopsis.clone(),
+            poster: existing.as_ref().map(|e| e.poster.clone()).unwrap_or_default(),
+            cover: existing.as_ref().map(|e| e.cover.clone()).unwrap_or_default(),
             ..MetadataRecord::default()
         };
-        if lain_metadata::store::save(&app.store, &item_id(&lib, rel), &overlay, now).is_ok() {
+        if lain_metadata::store::save(&app.store, &id, &overlay, now).is_ok() {
             described += 1;
         }
     }
@@ -626,8 +646,15 @@ mod tests {
 
     #[test]
     fn ids_match_what_a_scan_derives() {
-        let plain = Library { id: "lib-1".into(), path: "/media/anime/".into(), ..Default::default() };
-        assert_eq!(item_id(&plain, "Show/01.mkv"), lain_ingest::commit::item_id("lib-1", "/media/anime/Show/01.mkv"));
+        // A path library's location is the walked path, joined with the
+        // OS separator; the expectation follows the platform the scan
+        // would walk on.
+        #[cfg(windows)]
+        let (dir, walked) = ("C:\\media\\anime\\", "C:\\media\\anime\\Show\\01.mkv");
+        #[cfg(not(windows))]
+        let (dir, walked) = ("/media/anime/", "/media/anime/Show/01.mkv");
+        let plain = Library { id: "lib-1".into(), path: dir.into(), ..Default::default() };
+        assert_eq!(item_id(&plain, "Show/01.mkv"), lain_ingest::commit::item_id("lib-1", walked));
         let rooted = Library {
             id: "lib-2".into(),
             path: "/mnt/v/media/anime".into(),
@@ -636,7 +663,8 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(item_id(&rooted, "Show/01.mkv"), lain_ingest::commit::item_id("lib-2", "anime/Show/01.mkv"));
-        assert_eq!(relative(&plain, "/media/anime/Show/01.mkv").as_deref(), Some("Show/01.mkv"));
+        let walked_show = if cfg!(windows) { "C:\\media\\anime\\Show\\01.mkv" } else { "/media/anime/Show/01.mkv" };
+        assert_eq!(relative(&plain, walked_show).as_deref(), Some("Show/01.mkv"));
         assert_eq!(relative(&plain, "/elsewhere/01.mkv"), None);
     }
 

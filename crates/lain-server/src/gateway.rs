@@ -1050,7 +1050,12 @@ fn libraries_patch(app: &App, req: &Req, v: &Verified) -> Reply {
     // Where it lives and who may see it (folder, privacy, owner, members,
     // audience) are the admin's: each of them can expose a library.
     if !v.is_admin()
-        && (p.path.is_some() || p.private.is_some() || p.owner.is_some() || p.members.is_some() || p.audience.is_some())
+        && (p.path.is_some()
+            || p.private.is_some()
+            || p.owner.is_some()
+            || p.members.is_some()
+            || p.audience.is_some()
+            || p.tagger.is_some())
     {
         return Reply::err(403, "admin required");
     }

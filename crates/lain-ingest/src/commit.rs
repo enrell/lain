@@ -98,6 +98,16 @@ fn same_logical(a: &CatalogItem, b: &CatalogItem) -> bool {
         && (a.year == 0 || b.year == 0 || a.year == b.year)
 }
 
+/// When a file came into the library, the time "Recently added" orders
+/// by (`updated_at` on the wire, D-313): the earlier of when a scan first
+/// saw it and the file's own modification time. The file's time stands in
+/// for a first sighting the catalog did not keep (a rescan used to stamp
+/// every row with its own time) and for a file that arrived while the
+/// server was down; a clock ahead of now is not trusted.
+fn arrived(seen: i64, mod_time: i64) -> i64 {
+    if mod_time > 0 { seen.min(mod_time) } else { seen }
+}
+
 /// The canonical item for a proposal; pure apart from `now`.
 pub fn new_item(library_id: &str, root: &str, e: &ScanEntry, now: i64) -> CatalogItem {
     let p = &e.proposal;
@@ -114,7 +124,7 @@ pub fn new_item(library_id: &str, root: &str, e: &ScanEntry, now: i64) -> Catalo
         confidence: p.confidence,
         origin: p.plugin_id.clone(),
         provenance: format!("identify:{}", p.plugin_id),
-        updated_at: now,
+        updated_at: arrived(now, e.candidate.mod_time),
         ..CatalogItem::default()
     };
     if root.is_empty() {
@@ -307,6 +317,15 @@ pub fn plan(input: &CommitScanInput, stored: Vec<CatalogItem>, now: i64) -> Comm
     let mut items: Vec<CatalogItem> =
         input.entries.iter().filter(|e| e.identified).map(|e| new_item(lib, &input.root, e, now)).collect();
     let migrated = reconcile_moves(lib, &mut items, &mut present, &existing);
+    // A row the scan finds again keeps when it arrived: a rescan is not an
+    // addition, and a moved or renamed file is the same file.
+    let first_seen: HashMap<&str, i64> =
+        existing.iter().filter(|it| it.updated_at > 0).map(|it| (it.id.as_str(), it.updated_at)).collect();
+    for it in &mut items {
+        if let Some(&at) = first_seen.get(it.id.as_str()) {
+            it.updated_at = it.updated_at.min(at);
+        }
+    }
     let mut plan = CommitPlan { out: CommitScanOutput { migrated, ..Default::default() }, ..Default::default() };
     if input.reconcile_missing {
         for it in &existing {
@@ -362,6 +381,43 @@ mod tests {
             stored.retain(|it| it.id != u.id);
             stored.push(u.clone());
         }
+    }
+
+    #[test]
+    fn a_rescan_keeps_when_each_file_arrived() {
+        let mut stored = Vec::new();
+        let mut old = entry("/m/Old - 01.mkv", "Old", 1);
+        old.candidate.mod_time = 50;
+        let first = plan(&input(vec![old.clone()]), stored.clone(), 100);
+        apply(&mut stored, &first);
+        // The file's own time is earlier than the first sighting.
+        assert_eq!(stored[0].updated_at, 50);
+
+        let mut new = entry("/m/New - 01.mkv", "New", 1);
+        new.candidate.mod_time = 900;
+        let again = plan(&input(vec![old.clone(), new]), stored.clone(), 1000);
+        apply(&mut stored, &again);
+        let at = |t: &str| stored.iter().find(|it| it.title == t).unwrap().updated_at;
+        assert_eq!((at("Old"), at("New")), (50, 900), "the rescan restamped a known file");
+
+        // A file with no modification time, or one ahead of the clock, arrived when first seen.
+        let mut odd = entry("/m/Odd - 01.mkv", "Odd", 1);
+        odd.candidate.mod_time = 5000;
+        let p = plan(&input(vec![odd]), Vec::new(), 2000);
+        assert_eq!(p.upserts[0].updated_at, 2000);
+    }
+
+    #[test]
+    fn a_moved_file_keeps_when_it_arrived() {
+        let mut stored = Vec::new();
+        let mut a = entry("/m/a/Show - 01.mkv", "Show", 1);
+        a.candidate.mod_time = 40;
+        let p = plan(&input(vec![a]), Vec::new(), 100);
+        apply(&mut stored, &p);
+        let mut b = entry("/m/b/Show - 01.mkv", "Show", 1);
+        b.candidate.mod_time = 700;
+        let p = plan(&input(vec![b]), stored.clone(), 800);
+        assert_eq!((p.upserts[0].id.as_str(), p.upserts[0].updated_at), (stored[0].id.as_str(), 40));
     }
 
     #[test]

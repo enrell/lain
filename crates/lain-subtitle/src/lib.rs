@@ -11,6 +11,6 @@ mod format;
 pub mod opensubtitles;
 mod sidecar;
 
-pub use format::{Cue, MAX_BYTES, MAX_CUES, ParseError, decode_text, parse, webvtt};
+pub use format::{Cue, MAX_BYTES, MAX_CUES, ParseError, decode_text, parse, shift_webvtt, webvtt};
 pub use opensubtitles::{CAP_SUBTITLE, OPENSUBTITLES_ID, OpenSubtitles};
 pub use sidecar::{Found, discover, language, movie_hash, sidecar_path, tag};

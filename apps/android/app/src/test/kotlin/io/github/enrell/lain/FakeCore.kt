@@ -173,12 +173,13 @@ class FakeCore : LainCoreInterface {
     override fun stopEvents() {
         events.trySend(null)
     }
+    override fun purgePrivateCache(): Long = 0L
     override suspend fun thumbnail(itemId: String): ByteArray = ByteArray(0)
     override suspend fun frame(itemId: String, atSec: Double, width: UInt): ByteArray = ByteArray(0)
-    data class Transcode(val startSec: Double, val quality: String, val burnStream: Long?, val audioStream: Long? = null)
+    data class Transcode(val startSec: Double, val quality: String, val burnStream: Long?, val audioStream: Long? = null, val videoEffect: String = "")
     var transcodes = mutableListOf<Transcode>()
-    override suspend fun playTranscoded(itemId: String, startSec: Double, quality: String, burnStream: Long?, audioStream: Long?): PlaySource {
-        transcodes += Transcode(startSec, quality, burnStream, audioStream)
+    override suspend fun playTranscoded(itemId: String, startSec: Double, quality: String, burnStream: Long?, audioStream: Long?, videoEffect: String): PlaySource {
+        transcodes += Transcode(startSec, quality, burnStream, audioStream, videoEffect)
         // As the core answers: the session's own audio stream, not the file's list.
         return burned ?: PlaySource(SourceKind.HLS, "http://s/hls?session=t${transcodes.size}", "transcode", startSec, startSec, null, emptyList(), "sess-t${transcodes.size}", emptyList(), audioStream)
     }

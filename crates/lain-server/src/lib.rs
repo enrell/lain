@@ -30,6 +30,7 @@ pub mod roots;
 pub mod serve;
 pub mod service;
 pub mod social;
+pub mod tagger;
 pub mod translate;
 pub mod watch;
 pub mod webui;

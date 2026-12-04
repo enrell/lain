@@ -56,7 +56,10 @@ pub const ACTION_SUBTITLES: &str = "subtitles";
 const LEGACY_PROFILE: &str = "mp4-compat-v1";
 // v2: the sidecar no longer carries ASS escapes (`\\h`, override blocks).
 // v3: no vector drawings shown as text, no cue written twice.
-const SUBTITLE_PROFILE: &str = "subs-vtt-v3";
+// v4: ASS is rendered by lain-subtitle, keeping the placement of signs
+// and titles as WebVTT cue settings instead of dropping them into the
+// bottom dialogue pile.
+const SUBTITLE_PROFILE: &str = "subs-vtt-v4";
 const PROGRESSIVE_TIMEOUT: Duration = Duration::from_secs(3600);
 const SUBTITLE_TIMEOUT: Duration = Duration::from_secs(300);
 const MAX_QUEUE_CAPACITY: i64 = 64;
@@ -2363,9 +2366,15 @@ fn ensure_parent(p: &Path) -> Result<(), Fail> {
 fn extract_subtitle(spec: &SourceSpec, s: &RawStream, out: &Path, format: &str) -> Result<(), String> {
     let tmp = out.with_extension(format!("{}.tmp", out.extension().map(|e| e.to_string_lossy()).unwrap_or_default()));
     let _ = std::fs::remove_file(&tmp);
+    // ffmpeg's ASS-to-WebVTT conversion discards the positioning that
+    // keeps signs and titles out of the dialogue pile. Extract ASS as ASS
+    // and let lain-subtitle render it instead; SRT and WebVTT still take
+    // ffmpeg's direct conversion.
+    let ass = matches!(s.codec_name.to_ascii_lowercase().as_str(), "ass" | "ssa");
+    let extraction_format = if format == "webvtt" && ass { "ass" } else { format };
     let mut cmd = Command::new(policy::ffmpeg_binary(&spec.settings));
     cmd.args(["-hide_banner", "-loglevel", "error", "-nostdin", "-i", &spec.path, "-map", &format!("0:{}", s.index)]);
-    cmd.args(["-f", format, "-y"]).arg(&tmp);
+    cmd.args(["-f", extraction_format, "-y"]).arg(&tmp);
     let out_ = exec::run(cmd, None, SUBTITLE_TIMEOUT).map_err(|e| e.to_string())?;
     if !out_.status.success() {
         let _ = std::fs::remove_file(&tmp);
@@ -2376,17 +2385,30 @@ fn extract_subtitle(spec: &SourceSpec, s: &RawStream, out: &Path, format: &str) 
         return Err("no subtitle file produced".into());
     }
     if format == "webvtt" {
-        // ffmpeg's ASS to WebVTT conversion leaves some ASS escapes in the
-        // cue text; a player would draw them as written.
-        if let Ok(text) = std::fs::read_to_string(&tmp) {
-            let clean = clean_webvtt(&text);
-            if clean != text && std::fs::write(&tmp, clean).is_err() {
-                let _ = std::fs::remove_file(&tmp);
-                return Err("could not write the subtitle file".into());
-            }
+        let rendered = if extraction_format == "ass" {
+            let raw = std::fs::read(&tmp).map_err(|e| e.to_string())?;
+            let cues = lain_subtitle::parse(&raw).map_err(|e| e.to_string())?;
+            String::from_utf8_lossy(&lain_subtitle::webvtt(&cues)).into_owned()
+        } else {
+            std::fs::read_to_string(&tmp).map_err(|e| e.to_string())?
+        };
+        // ffmpeg's direct conversion leaves some ASS escapes in cue text;
+        // the Rust ASS path is already clean, but the same pass also drops
+        // karaoke/drawing piles. Then move cues into the session's timeline.
+        let clean = session_webvtt(&clean_webvtt(&rendered), spec.start_sec);
+        if clean != rendered && std::fs::write(&tmp, clean).is_err() {
+            let _ = std::fs::remove_file(&tmp);
+            return Err("could not write the subtitle file".into());
         }
     }
     std::fs::rename(&tmp, out).map_err(|e| e.to_string())
+}
+
+/// The session-relative WebVTT: a session whose video starts at
+/// `start_sec` must not also wait that long for its cues.
+fn session_webvtt(text: &str, start_sec: f64) -> String {
+    let ms = if start_sec.is_finite() && start_sec > 0.0 { (start_sec * 1000.0).round() as i64 } else { 0 };
+    lain_subtitle::shift_webvtt(text, ms)
 }
 
 /// WebVTT cue text without the ASS escapes ffmpeg passes through: `\h`
@@ -2403,6 +2425,11 @@ fn clean_webvtt(text: &str) -> String {
             out.push('\u{a0}');
             rest = t;
         } else if let Some(t) = tail.strip_prefix("\\N").or_else(|| tail.strip_prefix("\\n")) {
+            out.push('\n');
+            rest = t;
+        } else if let Some(t) = tail.strip_prefix("\\\n") {
+            // ffmpeg's ASS conversion writes a hard line break as a lone
+            // backslash before the newline; the backslash is markup, not text.
             out.push('\n');
             rest = t;
         } else if tail.starts_with("{\\")

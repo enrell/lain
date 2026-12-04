@@ -127,6 +127,7 @@ class AppViewModel(
     val state: StateFlow<AppState> = _state.asStateFlow()
     private var events: Job? = null
     private var searchJob: Job? = null
+    private var privacySealed = false
 
     /** Picks up the last server and its saved session. */
     fun start(lastServer: String?) {
@@ -338,6 +339,55 @@ class AppViewModel(
         }
         refresh()
         return null
+    }
+
+    /** Hides every private-library row in memory and resets navigation away from it. */
+    private fun hidePrivateNow() {
+        _state.update { st ->
+            val ids = st.libraries.filter { it.private }.map { it.id }.toSet()
+            if (ids.isEmpty()) {
+                return@update st.copy(stack = listOf(Screen.Home), tabStacks = emptyMap(), returnTo = null, results = emptyList(), searching = false)
+            }
+            val items = st.items.filterNot { it.value.libraryId in ids }
+            val keep = items.keys
+            st.copy(
+                items = items,
+                titles = st.titles.filter { it.libraryId !in ids },
+                continues = st.continues.filter { it.itemId in keep },
+                progress = st.progress.filterKeys { it in keep },
+                overlays = st.overlays.filterKeys { it in keep },
+                libraries = st.libraries.map { if (it.id in ids) it.copy(locked = true) else it },
+                stack = listOf(Screen.Home),
+                tabStacks = emptyMap(),
+                returnTo = null,
+                results = st.results.filter { it.libraryId !in ids },
+                searching = false,
+            )
+        }
+    }
+
+    /**
+     * Seals private libraries after the app's absence grace: the event-stream
+     * lease is closed, the server is asked to lock them (best effort), private
+     * rows leave memory, and the persistent snapshot is purged by the caller.
+     * The session itself is deliberately kept.
+     */
+    fun sealPrivateLibraries() {
+        privacySealed = true
+        events?.cancel()
+        runCatching { core.stopEvents() }
+        val open = _state.value.libraries.filter { it.private && !it.locked }
+        hidePrivateNow()
+        viewModelScope.launch {
+            for (lib in open) runCatching { withContext(io) { core.lockLibrary(lib.id) } }
+        }
+    }
+
+    /** Restarts data flow after a privacy seal when the app is visible again. */
+    fun foreground() {
+        if (!privacySealed || _state.value.phase != Phase.Main) return
+        privacySealed = false
+        enterMain()
     }
 
     /** Locks every private library again. */

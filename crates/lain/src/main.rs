@@ -31,6 +31,8 @@ server
             the bridges to standalone apps (lain-parser, AnimeSubs, Anything) as components; install writes
             <data-dir>/plugins/<id>.json, which the running server picks up
   plugins   list the providers and the composition of a stopped data dir (--data-dir)
+  tag       inspect tag stats or set library visual tagger profiles on a stopped data dir
+            (--data-dir, --stats, --set LIB=off|joytag)
   doctor    report what this machine offers: ffmpeg/ffprobe, players, transcode probe (--data-dir)
 
 client
@@ -71,6 +73,7 @@ fn main() {
         "export" => server::export(rest),
         "component" => server::component(rest),
         "plugins" => server::plugins(rest),
+        "tag" => server::tag(rest),
         "doctor" => server::doctor(rest),
         "backup" => backup::backup(rest),
         "restore" => backup::restore(rest),

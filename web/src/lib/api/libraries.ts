@@ -1,7 +1,7 @@
 import { t } from '$lib/i18n';
 import { request } from './client';
 import { holdLease, syncLease } from './lease';
-import type { Audience, BrowseResult, Library, LibraryRoot, ScanStatus } from './types';
+import type { Audience, BrowseResult, Library, LibraryRoot, ScanStatus, TaggerProfile, TagStatus } from './types';
 
 /** Effective audience level (`everyone` when omitted). */
 export function libraryAudience(lib: Pick<Library, 'audience'>): Audience {
@@ -52,6 +52,8 @@ export interface LibraryPatch {
 	audience?: Audience;
 	/** D-302: `true` turns "Fetch metadata online" off. */
 	local_metadata?: boolean;
+	/** Visual tagger profile (`off`, `joytag`, or `haruka`). */
+	tagger?: TaggerProfile;
 }
 
 /** Unlock with the account's PIN or its password (D-156). */
@@ -108,6 +110,16 @@ export const libraries = {
 	/** Starts the metadata pass (D-302); `retry` asks again about titles no provider knew. */
 	enrichStart: (retry = false) =>
 		request<{ state: string; queued?: boolean }>('/api/library/enrich', { method: 'POST', body: { retry } }),
+
+	/** Current status of the visual tagging pass. */
+	tagStatus: () => request<TagStatus>('/api/library/tag'),
+
+	/** Starts a visual tagging pass across tagger-enabled libraries. */
+	tagStart: (opts: { library_id?: string; force?: boolean } = {}) =>
+		request<{ state: string; queued?: boolean }>('/api/library/tag', { method: 'POST', body: opts }),
+
+	/** Stops an active visual tagging pass and frees tagger VRAM. */
+	tagStop: () => request<TagStatus>('/api/library/tag', { method: 'DELETE' }),
 
 	update: async (id: string, patch: LibraryPatch, secret?: Secret) =>
 		shown(

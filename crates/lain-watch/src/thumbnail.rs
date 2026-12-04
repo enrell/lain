@@ -112,8 +112,12 @@ fn book(path: &str) -> bool {
 
 /// A file whose picture is a still, not a frame: a comic archive's
 /// first page, a book's cover (D-308).
-fn still(path: &str) -> bool {
+pub fn is_still_media(path: &str) -> bool {
     comic(path) || book(path)
+}
+
+fn still(path: &str) -> bool {
+    is_still_media(path)
 }
 
 /// A still that came with the file, by the conventions downloaders and
@@ -128,6 +132,16 @@ pub fn local_cover(media_file: &Path) -> Option<PathBuf> {
     names.into_iter().find(|p| still_file(p))
 }
 
+/// Like [`local_cover`], but skips any sidecar JPEG that is black, white,
+/// dominated by a single color, or flat.
+pub fn usable_local_cover(media_file: &Path) -> Option<PathBuf> {
+    let dir = media_file.parent()?;
+    let mut names: Vec<PathBuf> = own_names(media_file)?.into_iter().map(|n| dir.join(n)).collect();
+    let thumbs = dir.join(".metadata").join("thumbs");
+    names.extend(FOLDER_STILLS.iter().map(|n| thumbs.join(n)));
+    names.into_iter().find(|p| still_file(p) && sidecar_usable(p))
+}
+
 /// The picture of the file itself (D-284), for a slot that stands for that
 /// one file (an episode's row, a continue card): `<name>-thumb.*` next to
 /// it, never its `-poster` or the folder's `.metadata/thumbs/` still,
@@ -138,6 +152,17 @@ pub fn own_still(media_file: &Path) -> Option<PathBuf> {
     let dir = media_file.parent()?;
     let stem = media_file.file_stem()?.to_string_lossy();
     ["jpg", "jpeg", "png", "webp"].iter().map(|ext| dir.join(format!("{stem}-thumb.{ext}"))).find(|p| still_file(p))
+}
+
+/// Like [`own_still`], but skips any `-thumb` JPEG that is black, white,
+/// dominated by a single color, or flat.
+pub fn usable_own_still(media_file: &Path) -> Option<PathBuf> {
+    let dir = media_file.parent()?;
+    let stem = media_file.file_stem()?.to_string_lossy();
+    ["jpg", "jpeg", "png", "webp"]
+        .iter()
+        .map(|ext| dir.join(format!("{stem}-thumb.{ext}")))
+        .find(|p| still_file(p) && sidecar_usable(p))
 }
 
 /// A folder's stills, in `.metadata/thumbs/`, after the file's own.
@@ -248,8 +273,9 @@ fn describe_presence_within(files: &[&Path], budget: Duration) -> Vec<(Option<Th
                 .into_iter()
                 .filter(|n| folder.names.contains(n))
                 .map(|n| dir.join(n))
-                .find(|p| still_file(p));
-            if let Some(still) = own.or_else(|| folder.still.clone()) {
+                .find(|p| still_file(p) && cached_sidecar_usable(p) != Some(false));
+            let folder_still = folder.still.as_ref().filter(|p| cached_sidecar_usable(p) != Some(false)).cloned();
+            if let Some(still) = own.or(folder_still) {
                 let info = ThumbnailInfo { source: SOURCE_SIDECAR.into(), aspect: aspect_until(&still, Some(until)) };
                 return (Some(info), presence);
             }
@@ -304,10 +330,43 @@ pub const ASPECT_BUDGET: Duration = Duration::from_millis(150);
 /// A still's size and time, which a replaced still changes.
 type Stamp = (u64, Option<std::time::SystemTime>);
 type Aspects = Mutex<HashMap<PathBuf, (Stamp, Option<f64>)>>;
+type SidecarUsable = Mutex<HashMap<PathBuf, (Stamp, bool)>>;
 
 fn aspects() -> &'static Aspects {
     static CACHE: std::sync::OnceLock<Aspects> = std::sync::OnceLock::new();
     CACHE.get_or_init(Default::default)
+}
+
+fn sidecar_cache() -> &'static SidecarUsable {
+    static CACHE: std::sync::OnceLock<SidecarUsable> = std::sync::OnceLock::new();
+    CACHE.get_or_init(Default::default)
+}
+
+fn cached_sidecar_usable(still: &Path) -> Option<bool> {
+    let meta = std::fs::metadata(still).ok()?;
+    let stamp: Stamp = (meta.len(), meta.modified().ok());
+    let guard = sidecar_cache().lock().unwrap_or_else(|e| e.into_inner());
+    guard.get(still).and_then(|(s, ok)| (*s == stamp).then_some(*ok))
+}
+
+/// Checks whether a sidecar picture (JPEG, WebP, PNG, GIF) is usable
+/// (i.e. not black, white, 99% single-color, or flat), caching the verdict
+/// by `(len, mtime)`.
+pub fn sidecar_usable(still: &Path) -> bool {
+    let Ok(meta) = std::fs::metadata(still) else { return false };
+    let stamp: Stamp = (meta.len(), meta.modified().ok());
+    if let Some((s, ok)) = sidecar_cache().lock().unwrap_or_else(|e| e.into_inner()).get(still)
+        && *s == stamp
+    {
+        return *ok;
+    }
+    let ok = !is_image_unusable(still);
+    let mut cache = sidecar_cache().lock().unwrap_or_else(|e| e.into_inner());
+    if cache.len() >= ASPECTS_KEPT {
+        cache.clear();
+    }
+    cache.insert(still.to_path_buf(), (stamp, ok));
+    ok
 }
 
 /// A still's width over its height from its header, three decimals;
@@ -350,13 +409,25 @@ pub struct Generator {
     slots: Mutex<usize>,
     freed: Condvar,
     init_err: Option<String>,
+    /// Cached `pick` files already verified usable during this process.
+    verified: Mutex<HashSet<PathBuf>>,
+    /// Cached `pick` files already regenerated once during this process,
+    /// avoiding repeated ffmpeg work on a genuinely uniform video.
+    retried: Mutex<HashSet<PathBuf>>,
 }
 
 impl Generator {
     pub fn new(dir: &Path) -> Generator {
         let init_err =
             lain_store::ensure_private_dir(dir).err().map(|e| format!("thumbnail cache {}: {e}", dir.display()));
-        Generator { dir: dir.to_path_buf(), slots: Mutex::new(0), freed: Condvar::new(), init_err }
+        Generator {
+            dir: dir.to_path_buf(),
+            slots: Mutex::new(0),
+            freed: Condvar::new(),
+            init_err,
+            verified: Mutex::new(HashSet::new()),
+            retried: Mutex::new(HashSet::new()),
+        }
     }
 
     pub fn health(&self) -> Result<(), Error> {
@@ -372,6 +443,56 @@ impl Generator {
         Ok(())
     }
 
+    /// Cache path for `(file_path, width, pick, time_sec)` when `file_path`
+    /// can be stat'd.
+    pub fn pick_cache_path(&self, file_path: &str, width: i64) -> Option<PathBuf> {
+        let meta = std::fs::metadata(file_path).ok()?;
+        let mtime = file_mtime(&meta);
+        let width = if width <= 0 { 480 } else { width };
+        let pick = !still(file_path);
+        let place = if pick { "pick".to_string() } else { "0.0".to_string() };
+        let key = crate::settings::sha256_hex(&format!("{file_path}|{mtime}|{}|{place}|{width}", meta.len()));
+        Some(self.dir.join(format!("{key}.jpg")))
+    }
+
+    /// Whether a non-empty cached `pick` thumbnail already exists on disk.
+    pub fn has_cached_pick(&self, file_path: &str, width: i64) -> bool {
+        self.pick_cache_path(file_path, width).is_some_and(|p| std::fs::metadata(p).is_ok_and(|m| m.len() > 0))
+    }
+
+    /// Scans the thumbnail cache directory and removes cached `.jpg` frames
+    /// (excluding `.sb.jpg` storyboards) that are predominantly one color,
+    /// black, white, or otherwise flat. Returns `(checked, removed)`.
+    pub fn purge_unusable_cache(&self) -> (usize, usize) {
+        let Ok(entries) = std::fs::read_dir(&self.dir) else { return (0, 0) };
+        let mut checked = 0usize;
+        let mut removed = 0usize;
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let Some(name) = path.file_name().and_then(|n| n.to_str()) else { continue };
+            if !name.ends_with(".jpg") || name.ends_with(".sb.jpg") {
+                continue;
+            }
+            if !std::fs::metadata(&path).is_ok_and(|m| m.is_file() && m.len() > 0) {
+                continue;
+            }
+            checked += 1;
+            if self.verified.lock().unwrap_or_else(|e| e.into_inner()).contains(&path)
+                || self.retried.lock().unwrap_or_else(|e| e.into_inner()).contains(&path)
+            {
+                continue;
+            }
+            if is_image_unusable(&path) {
+                if std::fs::remove_file(&path).is_ok() {
+                    removed += 1;
+                }
+            } else {
+                self.verified.lock().unwrap_or_else(|e| e.into_inner()).insert(path);
+            }
+        }
+        (checked, removed)
+    }
+
     /// A still of `req.file_path`; width 0 means 480, a negative time 0.
     pub fn generate(&self, req: &Request) -> Result<Thumbnail, Error> {
         if req.file_path.is_empty() {
@@ -380,12 +501,7 @@ impl Generator {
         let width = if req.width <= 0 { 480 } else { req.width };
         let at = if req.time_sec.is_finite() && req.time_sec > 0.0 { req.time_sec } else { 0.0 };
         let meta = std::fs::metadata(&req.file_path).map_err(|_| Error::unavailable("source file unavailable"))?;
-        let mtime = meta
-            .modified()
-            .ok()
-            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-            .map(|d| d.as_secs())
-            .unwrap_or(0);
+        let mtime = file_mtime(&meta);
         // A comic's cover is its first page and a book's its cover,
         // whatever is asked.
         let pick = req.pick && !still(&req.file_path);
@@ -394,17 +510,27 @@ impl Generator {
         let out = self.dir.join(format!("{key}.jpg"));
         let cached = |p: &Path| std::fs::metadata(p).is_ok_and(|m| m.len() > 0);
         let hit = || Thumbnail { path: out.to_string_lossy().into_owned(), width, cached: true };
-        if cached(&out) {
+        if cached(&out) && self.cache_acceptable(&out, pick) {
             return Ok(hit());
         }
         let _slot = self.acquire();
         // Another request may have made it while this one waited.
-        if cached(&out) {
+        if cached(&out) && self.cache_acceptable(&out, pick) {
             return Ok(hit());
         }
         let made = Thumbnail { path: out.to_string_lossy().into_owned(), width, cached: false };
-        if pick && choose(&req.file_path, width, &out).is_ok() {
-            return Ok(made);
+        if pick {
+            if choose(&req.file_path, width, &out).is_ok() {
+                self.mark_verified(&out);
+                return Ok(made);
+            }
+            return match extract(&req.file_path, 0.0, width, &out, false) {
+                Ok(_) => {
+                    self.mark_verified(&out);
+                    Ok(made)
+                }
+                Err(e) => Err(Error::unavailable(format!("ffmpeg: {e}"))),
+            };
         }
         match extract(&req.file_path, at, width, &out, false) {
             Ok(_) => Ok(made),
@@ -412,6 +538,30 @@ impl Generator {
             Err(_) if at > 0.0 && extract(&req.file_path, 0.0, width, &out, false).is_ok() => Ok(made),
             Err(e) => Err(Error::unavailable(format!("ffmpeg: {e}"))),
         }
+    }
+
+    /// Validates a cached `pick` thumbnail once per process: if it is black,
+    /// white, 99% single-color, or flat, deletes it so it regenerates.
+    fn cache_acceptable(&self, out: &Path, pick: bool) -> bool {
+        if !pick {
+            return true;
+        }
+        if self.verified.lock().unwrap_or_else(|e| e.into_inner()).contains(out)
+            || self.retried.lock().unwrap_or_else(|e| e.into_inner()).contains(out)
+        {
+            return true;
+        }
+        if is_jpeg_unusable(out) {
+            self.retried.lock().unwrap_or_else(|e| e.into_inner()).insert(out.to_path_buf());
+            let _ = std::fs::remove_file(out);
+            return false;
+        }
+        self.verified.lock().unwrap_or_else(|e| e.into_inner()).insert(out.to_path_buf());
+        true
+    }
+
+    fn mark_verified(&self, out: &Path) {
+        self.verified.lock().unwrap_or_else(|e| e.into_inner()).insert(out.to_path_buf());
     }
 
     /// The storyboard of `req.file_path`, made once and kept (the key
@@ -426,12 +576,7 @@ impl Generator {
         let layout =
             storyboard_layout(req.duration_sec).ok_or_else(|| Error::invalid("duration unknown or too short"))?;
         let meta = std::fs::metadata(&req.file_path).map_err(|_| Error::unavailable("source file unavailable"))?;
-        let mtime = meta
-            .modified()
-            .ok()
-            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-            .map(|d| d.as_secs())
-            .unwrap_or(0);
+        let mtime = file_mtime(&meta);
         let key = crate::settings::sha256_hex(&format!(
             "storyboard|{}|{mtime}|{}|{}|{}",
             req.file_path,
@@ -473,6 +618,10 @@ impl Drop for Slot<'_> {
     }
 }
 
+fn file_mtime(meta: &std::fs::Metadata) -> u64 {
+    meta.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_secs()).unwrap_or(0)
+}
+
 /// The frame analysed for flatness: small, and sampled without blending
 /// so a card's two colors stay two.
 const PROBE_W: usize = 96;
@@ -483,8 +632,54 @@ const FLAT_COLORS: usize = 3;
 /// How far (per channel) a pixel may be from a color and still be it:
 /// room for compression noise and a soft edge.
 const SAME_COLOR: i32 = 28;
-/// Frames tried before the least flat one is taken.
-const PICKS: usize = 4;
+/// Reject a frame when one single color dominates at least this share
+/// (catches 99% solid/black/white frames even with a watermark or noise).
+const DOMINANT_COLOR_MAX: f64 = 0.90;
+const DOMINANT_COLOR_TOL: i32 = 20;
+/// Reject a frame when at least this share of pixels is near-black or near-white.
+const EXTREME_LUMA_MAX: f64 = 0.90;
+const NEAR_BLACK_LUMA: i64 = 24;
+const NEAR_WHITE_LUMA: i64 = 232;
+/// Minimum luminance standard deviation required for contrast.
+const MIN_LUMA_STDDEV: f64 = 10.0;
+/// Number of keyframes inspected by FFmpeg's `thumbnail` filter when direct
+/// seeks only hit flat/blank frames.
+const THUMBNAIL_WINDOW: usize = 24;
+
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+struct FrameMetrics {
+    flatness: f64,
+    dominant: f64,
+    near_black: f64,
+    near_white: f64,
+    luma_stddev: f64,
+    badness: f64,
+    unusable: bool,
+}
+
+/// Finds the mean RGB of the most populated coarse (`>> 3`) color bucket.
+fn most_common_color(pixels: &[[i32; 3]]) -> Option<[i32; 3]> {
+    let mut seen: HashMap<[i32; 3], (usize, [i64; 3])> = HashMap::new();
+    for p in pixels {
+        let e = seen.entry([p[0] >> 3, p[1] >> 3, p[2] >> 3]).or_default();
+        e.0 += 1;
+        for c in 0..3 {
+            e.1[c] += p[c] as i64;
+        }
+    }
+    let (n, sum) = seen.into_values().max_by_key(|(n, _)| *n)?;
+    Some([(sum[0] / n as i64) as i32, (sum[1] / n as i64) as i32, (sum[2] / n as i64) as i32])
+}
+
+/// Counts pixels matching the single most common coarse RGB cluster within `tol`.
+fn dominant_color_share_with_tol(pixels: &[[i32; 3]], tol: i32) -> f64 {
+    if pixels.is_empty() {
+        return 0.0;
+    }
+    let Some(mean) = most_common_color(pixels) else { return 0.0 };
+    let matched = pixels.iter().filter(|p| (0..3).all(|c| (p[c] - mean[c]).abs() <= tol)).count();
+    matched as f64 / pixels.len() as f64
+}
 
 /// The share (0..=1) of an RGB24 frame covered by its three most common
 /// colors. A black or white screen, a fade, a logo or a line of text on a
@@ -496,63 +691,218 @@ pub fn flatness(rgb: &[u8]) -> f64 {
         return 0.0;
     }
     for _ in 0..FLAT_COLORS {
-        // The most common coarse color, then its mean as the color itself.
-        let mut seen: HashMap<[i32; 3], (usize, [i64; 3])> = HashMap::new();
-        for p in &left {
-            let e = seen.entry([p[0] >> 3, p[1] >> 3, p[2] >> 3]).or_default();
-            e.0 += 1;
-            for c in 0..3 {
-                e.1[c] += p[c] as i64;
-            }
-        }
-        let Some((n, sum)) = seen.into_values().max_by_key(|(n, _)| *n) else { break };
-        let mean = [(sum[0] / n as i64) as i32, (sum[1] / n as i64) as i32, (sum[2] / n as i64) as i32];
+        let Some(mean) = most_common_color(&left) else { break };
         left.retain(|p| (0..3).any(|c| (p[c] - mean[c]).abs() > SAME_COLOR));
     }
     (total - left.len()) as f64 / total as f64
 }
 
-/// Where a frame is looked for: past the cold open and the opening
-/// credits first, by the file's length when ffprobe tells it.
-fn pick_times(path: &str) -> Vec<f64> {
-    let duration =
-        lain_probe::probe(lain_probe::binary(""), Path::new(path), TIMEOUT).map(|r| r.duration_sec()).unwrap_or(0.0);
-    if duration > 0.0 {
-        [0.2, 0.35, 0.5, 0.65].iter().map(|f| f * duration).collect()
+/// Evaluates whether an RGB24 frame is dominated by a single color, black,
+/// white, low-contrast fade, or flat title card.
+fn analyze_frame(rgb: &[u8]) -> FrameMetrics {
+    let pixels: Vec<[i32; 3]> = rgb.as_chunks::<3>().0.iter().map(|p| p.map(i32::from)).collect();
+    let total = pixels.len();
+    if total == 0 {
+        return FrameMetrics { badness: 1.0, unusable: true, ..FrameMetrics::default() };
+    }
+    let flat = flatness(rgb);
+    let dominant = dominant_color_share_with_tol(&pixels, DOMINANT_COLOR_TOL);
+    let mut black = 0usize;
+    let mut white = 0usize;
+    let mut sum_y = 0i64;
+    let mut sum_y2 = 0i64;
+    for p in &pixels {
+        let y = (77 * p[0] as i64 + 150 * p[1] as i64 + 29 * p[2] as i64) >> 8;
+        if y <= NEAR_BLACK_LUMA {
+            black += 1;
+        }
+        if y >= NEAR_WHITE_LUMA {
+            white += 1;
+        }
+        sum_y += y;
+        sum_y2 += y * y;
+    }
+    let n = total as f64;
+    let near_black = black as f64 / n;
+    let near_white = white as f64 / n;
+    let mean_y = sum_y as f64 / n;
+    let variance = ((sum_y2 as f64 / n) - mean_y * mean_y).max(0.0);
+    let luma_stddev = variance.sqrt();
+    let unusable = flat >= FLAT
+        || dominant >= DOMINANT_COLOR_MAX
+        || near_black >= EXTREME_LUMA_MAX
+        || near_white >= EXTREME_LUMA_MAX
+        || luma_stddev < MIN_LUMA_STDDEV;
+    let badness = flat.max(dominant).max(near_black).max(near_white) - (luma_stddev.min(60.0) / 600.0);
+    FrameMetrics { flatness: flat, dominant, near_black, near_white, luma_stddev, badness, unusable }
+}
+
+/// Whether an RGB24 probe buffer looks like a blank, black, white,
+/// single-color-dominated, or flat card.
+pub fn is_unusable_frame(rgb: &[u8]) -> bool {
+    analyze_frame(rgb).unusable
+}
+
+fn sample_rgb(src_w: u32, src_h: u32, src: &[u8]) -> Vec<u8> {
+    let (w, h) = (src_w as usize, src_h as usize);
+    if w == 0 || h == 0 || src.len() < w * h * 3 {
+        return Vec::new();
+    }
+    if w <= PROBE_W && h <= PROBE_H {
+        return src[..w * h * 3].to_vec();
+    }
+    let mut out = Vec::with_capacity(PROBE_W * PROBE_H * 3);
+    for y in 0..PROBE_H {
+        let sy = y * h / PROBE_H;
+        for x in 0..PROBE_W {
+            let sx = x * w / PROBE_W;
+            let idx = (sy * w + sx) * 3;
+            out.extend_from_slice(&src[idx..idx + 3]);
+        }
+    }
+    out
+}
+
+/// Decodes a non-JPEG (or fallback JPEG) image via ffmpeg to a 96x54 rgb24 probe.
+fn decode_probe_via_ffmpeg(path: &Path) -> Option<Vec<u8>> {
+    let mut cmd = Command::new("ffmpeg");
+    cmd.args(["-hide_banner", "-loglevel", "error", "-nostdin", "-i"]).arg(path);
+    let small = format!("scale={PROBE_W}:{PROBE_H}:flags=neighbor");
+    cmd.args(["-frames:v", "1", "-vf", &small, "-pix_fmt", "rgb24", "-f", "rawvideo", "pipe:1"]);
+    let o = exec::run(cmd, None, TIMEOUT).ok()?;
+    (o.status.success() && o.stdout.len() == PROBE_W * PROBE_H * 3).then_some(o.stdout)
+}
+
+/// Decodes an image on disk (JPEG in pure Rust, or WebP/PNG/GIF via ffmpeg)
+/// and checks whether it is unusable (99% one color, black, white, or flat).
+pub fn is_image_unusable(path: &Path) -> bool {
+    use std::io::Read;
+    let mut head = [0u8; 12];
+    let n = std::fs::File::open(path).and_then(|mut f| f.read(&mut head)).unwrap_or(0);
+    if n < 4 {
+        return false;
+    }
+    if head[..2] == [0xFF, 0xD8]
+        && let Ok(bytes) = std::fs::read(path)
+        && let Some((w, h, rgb)) = lain_read::image::decode_jpeg_rgb(&bytes)
+    {
+        let sampled = sample_rgb(w, h, &rgb);
+        return !sampled.is_empty() && is_unusable_frame(&sampled);
+    }
+    let known_image = matches!(
+        &head[..n],
+        [0xFF, 0xD8, ..]
+            | [0x89, b'P', b'N', b'G', ..]
+            | [b'G', b'I', b'F', b'8', ..]
+            | [b'R', b'I', b'F', b'F', _, _, _, _, b'W', b'E', b'B', b'P', ..]
+    );
+    if !known_image {
+        return false;
+    }
+    decode_probe_via_ffmpeg(path).is_some_and(|rgb| is_unusable_frame(&rgb))
+}
+
+/// Decodes a cached JPEG on disk and checks whether it is unusable (99% one
+/// color, black, white, or flat).
+pub fn is_jpeg_unusable(path: &Path) -> bool {
+    is_image_unusable(path)
+}
+
+/// Candidate seek positions spread across the usable body of a video,
+/// skipping intros/credits first, clamped within `duration` when known.
+fn pick_times_for_duration(duration: f64) -> Vec<f64> {
+    if duration > 0.0 && duration.is_finite() {
+        let max_t = (duration - 0.5).max(0.0);
+        let mut out = Vec::new();
+        for &f in &[0.20, 0.35, 0.50, 0.65, 0.12, 0.78, 0.27, 0.42, 0.57, 0.72, 0.06, 0.88] {
+            let t = (f * duration).min(max_t);
+            if !out.iter().any(|&prev: &f64| (prev - t).abs() < 0.5) {
+                out.push(t);
+            }
+        }
+        out
     } else {
-        vec![10.0, 60.0, 180.0, 300.0]
+        vec![15.0, 45.0, 120.0, 240.0, 5.0, 2.0, 0.5]
     }
 }
 
-/// Writes to `out` the first frame of [`pick_times`] that is not flat, or
-/// the least flat of them, and returns its time.
+fn pick_times(path: &str) -> (f64, Vec<f64>) {
+    let duration =
+        lain_probe::probe(lain_probe::binary(""), Path::new(path), TIMEOUT).map(|r| r.duration_sec()).unwrap_or(0.0);
+    (duration, pick_times_for_duration(duration))
+}
+
+/// Writes to `out` the first frame that is not unusable (black, white,
+/// single-color-dominated, flat), falling back to FFmpeg's `thumbnail` filter
+/// over keyframes when direct seeks only hit flat frames, else keeping the
+/// least bad candidate.
 fn choose(path: &str, width: i64, out: &Path) -> Result<f64, String> {
+    let (duration, times) = pick_times(path);
     let mut best: Option<(f64, f64, PathBuf)> = None;
-    for (i, at) in pick_times(path).into_iter().take(PICKS).enumerate() {
-        let candidate = out.with_extension(format!("pick{i}.jpg"));
-        // Past the end, or unreadable there: the next place.
-        let Ok(flat) = extract(path, at, width, &candidate, true) else { continue };
-        let better = best.as_ref().is_none_or(|(b, _, _)| flat < *b);
+    let mut consider = |metrics: FrameMetrics, at: f64, candidate: PathBuf| -> bool {
+        let better = best.as_ref().is_none_or(|(b, _, _)| metrics.badness < *b);
         if better {
-            if let Some((_, _, old)) = best.replace((flat, at, candidate)) {
+            if let Some((_, _, old)) = best.replace((metrics.badness, at, candidate)) {
                 let _ = std::fs::remove_file(old);
             }
         } else {
             let _ = std::fs::remove_file(candidate);
         }
-        if flat < FLAT {
+        !metrics.unusable
+    };
+
+    for (i, at) in times.into_iter().enumerate() {
+        let candidate = out.with_extension(format!("pick{i}.jpg"));
+        // Past the end, or unreadable there: the next place.
+        let Ok(metrics) = extract_measured(path, at, width, &candidate) else { continue };
+        if consider(metrics, at, candidate) {
+            let (_, at, file) = best.unwrap();
+            std::fs::rename(&file, out).map_err(|e| e.to_string())?;
+            return Ok(at);
+        }
+    }
+
+    // Stage 2: FFmpeg's histogram-centroid `thumbnail` filter over keyframes.
+    let offsets: Vec<f64> = if duration > 4.0 { vec![duration * 0.15, duration * 0.50] } else { vec![0.0] };
+    for (i, at) in offsets.into_iter().enumerate() {
+        let candidate = out.with_extension(format!("thumb{i}.jpg"));
+        let Ok(metrics) = extract_thumbnail_filter(path, at, width, &candidate) else { continue };
+        if consider(metrics, at, candidate) {
             break;
         }
     }
+
     let (_, at, file) = best.ok_or("no frame")?;
     std::fs::rename(&file, out).map_err(|e| e.to_string())?;
     Ok(at)
 }
 
+fn measure_probe_output(stdout: &[u8], jpg: &Path) -> FrameMetrics {
+    if stdout.len() == PROBE_W * PROBE_H * 3 {
+        return analyze_frame(stdout);
+    }
+    if let Ok(bytes) = std::fs::read(jpg)
+        && let Some((w, h, rgb)) = lain_read::image::decode_jpeg_rgb(&bytes)
+    {
+        let sampled = sample_rgb(w, h, &rgb);
+        if !sampled.is_empty() {
+            return analyze_frame(&sampled);
+        }
+    }
+    FrameMetrics { badness: 1.0, unusable: true, ..FrameMetrics::default() }
+}
+
+fn extract_measured(path: &str, at: f64, width: i64, out: &Path) -> Result<FrameMetrics, String> {
+    extract_inner(path, at, width, out, true)
+}
+
 /// Seeks before `-i` (keyframe-fast) and writes one JPEG atomically; a
-/// comic archive's cover page or a book's cover is piped in instead. With `measure`, the
-/// same frame's [`flatness`] comes back (0 when it could not be read).
+/// comic archive's cover page or a book's cover is piped in instead.
 fn extract(path: &str, at: f64, width: i64, out: &Path, measure: bool) -> Result<f64, String> {
+    extract_inner(path, at, width, out, measure).map(|m| m.flatness)
+}
+
+fn extract_inner(path: &str, at: f64, width: i64, out: &Path, measure: bool) -> Result<FrameMetrics, String> {
     let tmp = out.with_extension("jpg.tmp");
     let _ = std::fs::remove_file(&tmp);
     let mut cmd = Command::new("ffmpeg");
@@ -583,7 +933,33 @@ fn extract(path: &str, at: f64, width: i64, out: &Path, measure: bool) -> Result
         return Err(format!("no frame at {at:.1}s"));
     }
     std::fs::rename(&tmp, out).map_err(|e| e.to_string())?;
-    Ok(if o.stdout.len() == PROBE_W * PROBE_H * 3 { flatness(&o.stdout) } else { 0.0 })
+    if measure { Ok(measure_probe_output(&o.stdout, out)) } else { Ok(FrameMetrics::default()) }
+}
+
+/// Runs FFmpeg's histogram-centroid `thumbnail` filter over keyframes starting
+/// at `at`, outputting both the scaled JPEG and a small RGB24 probe frame.
+fn extract_thumbnail_filter(path: &str, at: f64, width: i64, out: &Path) -> Result<FrameMetrics, String> {
+    let tmp = out.with_extension("jpg.tmp");
+    let _ = std::fs::remove_file(&tmp);
+    let filter = format!(
+        "[0:v]thumbnail=n={THUMBNAIL_WINDOW},split=2[a][b];[a]scale={width}:-2[out];[b]scale={PROBE_W}:{PROBE_H}:flags=neighbor[probe]"
+    );
+    let mut cmd = Command::new("ffmpeg");
+    cmd.args(["-hide_banner", "-loglevel", "error", "-nostdin", "-skip_frame", "nokey", "-ss", &format!("{at:.3}")]);
+    cmd.args(["-i", path, "-filter_complex", &filter]);
+    cmd.args(["-map", "[out]", "-frames:v", "1", "-q:v", "4", "-f", "image2", "-y"]).arg(&tmp);
+    cmd.args(["-map", "[probe]", "-frames:v", "1", "-pix_fmt", "rgb24", "-f", "rawvideo", "pipe:1"]);
+    let o = exec::run(cmd, None, TIMEOUT).map_err(|e| e.to_string())?;
+    if !o.status.success() {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(o.describe());
+    }
+    if !std::fs::metadata(&tmp).is_ok_and(|m| m.len() > 0) {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(format!("no thumbnail frame at {at:.1}s"));
+    }
+    std::fs::rename(&tmp, out).map_err(|e| e.to_string())?;
+    Ok(measure_probe_output(&o.stdout, out))
 }
 
 /// One ffmpeg run over the file: keyframes only (decoding every frame of
@@ -696,6 +1072,96 @@ mod tests {
             scene.extend([(x * 255 / PROBE_W) as u8, (y * 255 / PROBE_H) as u8, ((x + y) % 256) as u8]);
         }
         assert!(flatness(&scene) < FLAT, "a scene: {}", flatness(&scene));
+        assert!(!is_unusable_frame(&scene), "a scene is usable");
+    }
+
+    #[test]
+    fn unusable_frames_catch_dominant_color_black_white_and_low_contrast() {
+        let px = PROBE_W * PROBE_H;
+        // 99% black with a 1% bright corner watermark.
+        let mut black_wm = [0u8; 3].repeat(px);
+        for p in black_wm.as_chunks_mut::<3>().0.iter_mut().take(px / 100) {
+            *p = [230, 230, 230];
+        }
+        assert!(is_unusable_frame(&black_wm), "99% black + watermark");
+
+        // 99% white with a 1% dark corner logo.
+        let mut white_wm = [252u8; 3].repeat(px);
+        for p in white_wm.as_chunks_mut::<3>().0.iter_mut().take(px / 100) {
+            *p = [12, 12, 12];
+        }
+        assert!(is_unusable_frame(&white_wm), "99% white + logo");
+
+        // 99% one mid-tone color with subtle noise (low contrast).
+        let mut solid_tint = Vec::with_capacity(px * 3);
+        for i in 0..px {
+            let d = (i % 5) as u8;
+            solid_tint.extend([30 + d, 90 + d, 140 + d]);
+        }
+        assert!(is_unusable_frame(&solid_tint), "uniform color with noise");
+    }
+
+    #[test]
+    fn generator_regenerates_cached_black_and_white_thumbnails_and_purges_cache() {
+        if lain_probe::exec::look_path("ffmpeg").is_none() || lain_probe::exec::look_path("ffprobe").is_none() {
+            assert!(std::env::var("LAIN_REQUIRE_FFMPEG").is_err(), "LAIN_REQUIRE_FFMPEG is set but ffmpeg is missing");
+            return;
+        }
+        let dir = lain_store::test_dir("thumb-regen");
+        std::fs::create_dir_all(&dir).unwrap();
+        // 15 s black, then 5 s test picture: primary 20%, 35%, 50%, 65% are all black,
+        // so the extended seeks / thumbnail filter must recover the picture at >= 15 s.
+        let video = dir.join("late.mp4");
+        let made = Command::new("ffmpeg")
+            .args(["-hide_banner", "-loglevel", "error"])
+            .args(["-f", "lavfi", "-i", "color=black:size=320x180:rate=10:duration=15"])
+            .args(["-f", "lavfi", "-i", "testsrc2=size=320x180:rate=10:duration=5"])
+            .args(["-filter_complex", "[0:v][1:v]concat=n=2:v=1", "-g", "10", "-pix_fmt", "yuv420p", "-y"])
+            .arg(&video)
+            .status()
+            .unwrap();
+        assert!(made.success());
+
+        let path = video.to_string_lossy().into_owned();
+        let cache = dir.join("cache");
+        let g = Generator::new(&cache);
+        let req = Request { file_path: path.clone(), width: 96, pick: true, ..Default::default() };
+
+        // Seed the cache with a 100% black JPEG at the exact `pick` cache key.
+        let cached_path = g.pick_cache_path(&path, 96).unwrap();
+        let black = Command::new("ffmpeg")
+            .args(["-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "color=black:size=96x54:d=1"])
+            .args(["-frames:v", "1", "-f", "image2", "-y"])
+            .arg(&cached_path)
+            .status()
+            .unwrap();
+        assert!(black.success());
+        assert!(is_jpeg_unusable(&cached_path));
+
+        // Generating with `pick` detects the cached black JPEG and regenerates a real frame.
+        let regen = g.generate(&req).unwrap();
+        assert!(!regen.cached, "black cache entry must be regenerated");
+        assert!(!is_jpeg_unusable(Path::new(&regen.path)), "regenerated thumbnail must be usable");
+
+        // Also seed a white JPEG and a storyboard in the cache and test `purge_unusable_cache`.
+        let white_jpg = cache.join("stale-white.jpg");
+        let white = Command::new("ffmpeg")
+            .args(["-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "color=white:size=96x54:d=1"])
+            .args(["-frames:v", "1", "-f", "image2", "-y"])
+            .arg(&white_jpg)
+            .status()
+            .unwrap();
+        assert!(white.success());
+        let sb_jpg = cache.join("keep.sb.jpg");
+        std::fs::copy(&white_jpg, &sb_jpg).unwrap();
+
+        let (checked, removed) = g.purge_unusable_cache();
+        assert_eq!(checked, 2);
+        assert_eq!(removed, 1);
+        assert!(!white_jpg.exists(), "stale white thumbnail was purged");
+        assert!(Path::new(&regen.path).exists(), "good regenerated thumbnail was kept");
+        assert!(sb_jpg.exists(), "storyboards are never purged");
+        std::fs::remove_dir_all(dir).ok();
     }
 
     #[test]
@@ -949,6 +1415,90 @@ mod cover_tests {
             vec![info(SOURCE_SIDECAR, Some(1.778)), info(SOURCE_SIDECAR, None)]
         );
         assert_eq!(describe(&two)[1], info(SOURCE_SIDECAR, Some(1.778)));
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn usable_sidecars_skip_black_and_white_jpegs() {
+        let dir = lain_store::test_dir("sidecar-usable");
+        std::fs::create_dir_all(&dir).unwrap();
+        let media = dir.join("Clip.mp4");
+        std::fs::write(&media, b"media").unwrap();
+
+        let black = vec![0u8; 32 * 18 * 3];
+        let black_jpg = lain_read::image::test_jpeg_rgb(32, 18, &black);
+        let poster = dir.join("Clip-poster.jpg");
+        let thumb = dir.join("Clip-thumb.jpg");
+        std::fs::write(&poster, &black_jpg).unwrap();
+        std::fs::write(&thumb, &black_jpg).unwrap();
+
+        assert_eq!(local_cover(&media), Some(poster.clone()));
+        assert_eq!(usable_local_cover(&media), None, "black -poster and -thumb JPEGs must be skipped");
+        assert_eq!(usable_own_still(&media), None, "black -thumb JPEG must be skipped");
+
+        // Replace -thumb with a real multi-color scene JPEG: now it is accepted.
+        let mut scene = Vec::with_capacity(32 * 18 * 3);
+        for y in 0..18u32 {
+            for x in 0..32u32 {
+                scene.extend([(x * 8) as u8, (y * 14) as u8, ((x + y) * 5) as u8]);
+            }
+        }
+        let scene_jpg = lain_read::image::test_jpeg_rgb(32, 18, &scene);
+        std::fs::write(&thumb, &scene_jpg).unwrap();
+        assert_eq!(usable_local_cover(&media), Some(thumb.clone()));
+        assert_eq!(usable_own_still(&media), Some(thumb));
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn usable_sidecars_skip_black_webp_and_png_named_as_jpg() {
+        if lain_probe::exec::look_path("ffmpeg").is_none() {
+            assert!(std::env::var("LAIN_REQUIRE_FFMPEG").is_err(), "LAIN_REQUIRE_FFMPEG is set but ffmpeg is missing");
+            return;
+        }
+        let dir = lain_store::test_dir("sidecar-webp-png");
+        let thumbs = dir.join(".metadata").join("thumbs");
+        std::fs::create_dir_all(&thumbs).unwrap();
+        let media = dir.join("Clip.mp4");
+        std::fs::write(&media, b"media").unwrap();
+
+        // A black WebP masquerading as `.metadata/thumbs/thumbnail.jpg`.
+        let folder_thumb = thumbs.join("thumbnail.jpg");
+        let made_webp = Command::new("ffmpeg")
+            .args(["-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "color=black:size=160x90:d=1"])
+            .args(["-frames:v", "1", "-c:v", "libwebp", "-f", "webp", "-y"])
+            .arg(&folder_thumb)
+            .status()
+            .unwrap();
+        if made_webp.success() {
+            assert_eq!(image_type(&folder_thumb), "image/webp");
+            assert_eq!(local_cover(&media), Some(folder_thumb.clone()));
+            assert_eq!(usable_local_cover(&media), None, "black WebP named .jpg must be skipped");
+        }
+
+        // A black PNG masquerading as `<name>-thumb.jpg`.
+        let own_thumb = dir.join("Clip-thumb.jpg");
+        let made_png = Command::new("ffmpeg")
+            .args(["-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "color=black:size=160x90:d=1"])
+            .args(["-frames:v", "1", "-c:v", "png", "-f", "image2", "-y"])
+            .arg(&own_thumb)
+            .status()
+            .unwrap();
+        assert!(made_png.success());
+        assert_eq!(image_type(&own_thumb), "image/png");
+        assert_eq!(usable_own_still(&media), None, "black PNG named .jpg must be skipped");
+        assert_eq!(usable_local_cover(&media), None);
+
+        // Replace with a colorful PNG named `.jpg`: now accepted.
+        let made_scene = Command::new("ffmpeg")
+            .args(["-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=size=160x90:d=1"])
+            .args(["-frames:v", "1", "-c:v", "png", "-f", "image2", "-y"])
+            .arg(&own_thumb)
+            .status()
+            .unwrap();
+        assert!(made_scene.success());
+        assert_eq!(usable_own_still(&media), Some(own_thumb.clone()));
+        assert_eq!(usable_local_cover(&media), Some(own_thumb));
         std::fs::remove_dir_all(dir).ok();
     }
 }

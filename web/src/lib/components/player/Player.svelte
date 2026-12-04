@@ -235,6 +235,21 @@
 	// placed on the same session (a rebuild with unchanged options, or two
 	// starts racing), whichever request the server sees first.
 	let transcodeViewer = '';
+	// Hybrid fast-start for server-rendered effects: an effect session
+	// needs a couple of seconds before its first segment exists. Beside it
+	// the player starts a plain lane — same file, same start position, same
+	// zero-based timeline, only without the effect — a remux or fast
+	// hardware encode that opens first. Playback starts on the plain lane
+	// and swaps to the effect lane in place once it opens; the clock never
+	// moves, because both timelines start at baseOffset. The lane is
+	// best-effort: when it cannot start or fails, the viewer simply waits
+	// for the effect session as before.
+	let fastLane = $state('');
+	let fastLaneViewer = '';
+	let playingFastLane = $state(false);
+	// The session the media element is attached to: the fast lane while a
+	// hybrid start plays it, otherwise the effect/plain session.
+	const activeSession = $derived(playingFastLane && fastLane ? fastLane : transcodeSession);
 	let transcodeError = $state<string | null>(null);
 	let prepareProgress = $state(0);
 	let prepareStartedAt = $state(0);
@@ -327,13 +342,13 @@
 	);
 	// Transcode sessions serve the sidecar the session prepared; direct
 	// play asks the server to extract the selected track on the fly.
-	// A sidecar file plays the same in every mode: its timing is the
-	// source's, and a transcode never bakes it in.
+	// A sidecar file is source-timed; in a transcode the server shifts it
+	// back to the session's zero (baseOffset), as it does the extracted track.
 	const subtitleSrc = $derived(
 		chosenSidecar !== null
-			? api.playback.sidecarUrl(item.id, session.token, chosenSidecar)
+			? api.playback.sidecarUrl(item.id, session.token, chosenSidecar, mode === 'transcode' ? baseOffset : 0)
 			: mode === 'transcode' && transcodeReady && hasSubtitle && transcodeSession
-				? api.playback.subtitleUrl(item.id, session.token, transcodeSession)
+				? api.playback.subtitleUrl(item.id, session.token, activeSession)
 				: mode !== 'transcode' && embeddedSubtitle !== ''
 					? api.playback.streamSubtitleUrl(item.id, session.token, Number(embeddedSubtitle))
 					: undefined
@@ -489,6 +504,7 @@
 		if (frameCheck) clearTimeout(frameCheck);
 		transcodeAbort?.abort();
 		destroyHLS();
+		releaseFastLane();
 		releaseSession();
 	});
 
@@ -629,8 +645,8 @@
 	// (Safari); the server-owned playlist is the only URL involved.
 	function attachHLS(): void {
 		const el = video;
-		if (!el || !transcodeSession) return;
-		const url = api.playback.hlsUrl(item.id, session.token, transcodeSession, 'index.m3u8');
+		if (!el || !activeSession) return;
+		const url = api.playback.hlsUrl(item.id, session.token, activeSession, 'index.m3u8');
 		destroyHLS();
 		if (Hls.isSupported()) {
 			// A session's timeline starts where the viewer is (start_sec), so
@@ -731,6 +747,7 @@
 		quality?: string;
 	}): Promise<void> {
 		transcodeAbort?.abort();
+		releaseFastLane();
 		const controller = new AbortController();
 		transcodeAbort = controller;
 		preparingTranscode = true;
@@ -742,16 +759,19 @@
 			const subtitleStream =
 				selection?.subtitle_stream ?? (embeddedSubtitle === '' ? undefined : Number(embeddedSubtitle));
 			const viewer = newViewerId();
-			let status = await api.playback.startTranscode(item.id, {
+			const body = {
 				quality: (selection?.quality ?? selectedQuality) || undefined,
 				audio_stream: selection?.audio_stream ?? (selectedAudio === '' ? undefined : Number(selectedAudio)),
 				subtitle_stream: subtitleStream,
-				subtitle_mode: (languageMetadataKnown || chosenSidecar !== null) && embeddedSubtitle === '' ? 'off' : undefined,
+				subtitle_mode: ((languageMetadataKnown || chosenSidecar !== null) && embeddedSubtitle === '' ? 'off' : undefined) as
+					| 'off'
+					| undefined,
 				start_sec: baseOffset || undefined,
 				video_copy_codecs: copyCodecs(),
 				video_effect: serverEffect || undefined,
 				viewer
-			});
+			};
+			let status = await api.playback.startTranscode(item.id, body);
 			// Left, or replaced by a newer start (a second seek, track or
 			// quality change before this one answered), while the start was on
 			// its way: onDestroy or the rebuild had no session to release yet,
@@ -777,12 +797,44 @@
 			transcodeViewer = viewer;
 			if (replacedViewer && replacedViewer !== viewer) releaseTranscode(replacedSession, replacedViewer);
 			delivery = status.delivery ?? 'progressive';
+			// The lane starts once the effect session is known to need a
+			// wait: a cached or already-playable one opens by itself, and the
+			// lane would be waste. Progressive output is complete-file, so a
+			// lane only makes sense for HLS. A plain lane of these exact
+			// options that already runs — the preparation this player started
+			// with before the effect choice arrived — is joined, not doubled:
+			// the server keys sessions on the options, not the starter.
+			if (
+				serverEffect &&
+				delivery === 'hls' &&
+				!status.playable &&
+				status.state !== 'ready' &&
+				!destroyed &&
+				!controller.signal.aborted
+			) {
+				const laneViewer = newViewerId();
+				try {
+					const lane = await api.playback.startTranscode(item.id, { ...body, video_effect: undefined, viewer: laneViewer });
+					if (destroyed || controller.signal.aborted) {
+						releaseTranscode(lane.session, laneViewer);
+					} else {
+						fastLane = lane.session;
+						fastLaneViewer = laneViewer;
+					}
+				} catch {
+					// The lane is best-effort: without it the viewer simply waits.
+				}
+			}
 			transcodeReasons = status.reasons ?? transcodeReasons;
 			// A pending extraction reports nothing yet; the poll loop raises
 			// hasSubtitle once the sidecar actually exists (D-082).
 			hasSubtitle = status.has_subtitle ?? false;
 			applyPrepareStatus(status);
-			let waitMs = 750;
+			// The first polls are tight: an HLS effect session opens its
+			// first segment in about a second and a half, and every poll
+			// interval here is latency the viewer feels. Once it is clear
+			// the session is slow the backoff keeps the loop cheap.
+			let waitMs = 250;
 			// HLS starts playing as soon as the playlist is playable; the
 			// progressive path still waits for the complete MP4.
 			const pending = () => status.state === 'queued' || status.state === 'running' || status.state === 'idle';
@@ -791,17 +843,52 @@
 				await delay(waitMs, controller.signal);
 				status = await api.playback.transcodeStatus(item.id, transcodeSession, controller.signal);
 				applyPrepareStatus(status);
-				waitMs = Math.min(3000, Math.round(waitMs * 1.4));
+				// The lane is only checked while the effect session still
+				// needs time; once that opens, the swap below retires it.
+				if (fastLane && !playingFastLane && !status.playable && status.state !== 'ready') {
+					let lane: TranscodeStatus | null = null;
+					try {
+						lane = await api.playback.transcodeStatus(item.id, fastLane, controller.signal);
+					} catch {
+						lane = null;
+					}
+					if (lane?.state === 'failed') {
+						releaseTranscode(fastLane, fastLaneViewer);
+						fastLane = '';
+						fastLaneViewer = '';
+					} else if (lane && (lane.playable || lane.state === 'ready') && (lane.delivery ?? 'hls') === 'hls') {
+						playingFastLane = true;
+						attachHLS();
+						transcodeReady = true;
+						hasSubtitle = lane.has_subtitle ?? hasSubtitle;
+					}
+				}
+				waitMs = Math.min(1500, Math.round(waitMs * 1.4));
 			}
 			if (destroyed) return;
 			if (status.state === 'failed') {
+				// A lane already playing is a complete answer to a failed
+				// effect session: the viewer watches the plain version and
+				// the note says why the enhancement is missing.
+				if (playingFastLane) {
+					effectError = status.error || t('player.settings.effectNotRendered');
+					return;
+				}
 				throw new Error(status.error || t('player.prepare.failed'));
 			}
 			if (delivery === 'hls') {
 				if (!status.playable && status.state !== 'ready') {
+					if (playingFastLane) {
+						effectError = status.error || t('player.settings.effectNotRendered');
+						return;
+					}
 					throw new Error(status.error || t('player.prepare.failed'));
 				}
-				attachHLS();
+				if (playingFastLane) {
+					swapToEffectLane();
+				} else {
+					attachHLS();
+				}
 				transcodeReady = true;
 			} else {
 				if (status.state !== 'ready') {
@@ -819,6 +906,42 @@
 				transcodeAbort = null;
 			}
 		}
+	}
+
+	// The effect lane is open: drop the plain lane and move the picture to
+	// the enhanced session in place. Both timelines start at baseOffset, so
+	// restoring the element's clock is the whole position handoff.
+	function swapToEffectLane(): void {
+		const el = video;
+		const at = el?.currentTime ?? 0;
+		const resume = el ? !el.paused : true;
+		playingFastLane = false;
+		releaseTranscode(fastLane, fastLaneViewer);
+		fastLane = '';
+		fastLaneViewer = '';
+		attachHLS();
+		if (!el) return;
+		if (at > 0.5) {
+			el.addEventListener(
+				'loadedmetadata',
+				() => {
+					el.currentTime = at;
+					if (resume) void el.play().catch(() => undefined);
+				},
+				{ once: true }
+			);
+		} else if (resume) {
+			void el.play().catch(() => undefined);
+		}
+	}
+
+	// A lane that never attached or was replaced goes back to the server:
+	// hybrid starts stay cheap exactly because unused lanes never run long.
+	function releaseFastLane(): void {
+		if (fastLane && fastLaneViewer) releaseTranscode(fastLane, fastLaneViewer);
+		fastLane = '';
+		fastLaneViewer = '';
+		playingFastLane = false;
 	}
 
 	function copyCodecs(): string[] | undefined {
@@ -897,6 +1020,7 @@
 		const oldSession = transcodeSession;
 		const oldViewer = transcodeViewer;
 		destroyHLS();
+		releaseFastLane();
 		transcodeReady = false;
 		resumeApplied = true;
 		baseOffset = position;
@@ -1185,7 +1309,7 @@
 	const DECK = 'size-11 text-foreground drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)]';
 	// A wait or a failure owns the picture: the shade over the whole player, and the
 	// room for its words between the top bar and the deck (bottom: the deck's height).
-	const blocked = $derived(preparingTranscode || !!transcodeError || !!error);
+	const blocked = $derived((preparingTranscode && !playingFastLane) || !!transcodeError || !!error);
 	const NOTE_SHADE = 'absolute inset-0 z-10 bg-background/85';
 	const noteRoom = $derived(
 		['absolute inset-x-0 top-0 flex flex-col overflow-y-auto overscroll-contain px-6 pb-4 text-center', stacked ? 'pt-12' : 'pt-16'].join(' ')
@@ -1234,7 +1358,7 @@
 	// failure the viewer has to act on, a resume banner, a drag in progress, or
 	// focus inside the chrome itself.
 	function chromePinned(): boolean {
-		return settingsOpen || scrubbing || !!error || preparingTranscode || showResume || chromeFocused();
+		return settingsOpen || scrubbing || !!error || (preparingTranscode && !playingFastLane) || showResume || chromeFocused();
 	}
 
 	function scheduleHide(): void {
@@ -2028,7 +2152,7 @@
 		</div>
 
 	<!-- Buffering -->
-	{#if waiting && !error && !preparingTranscode}
+	{#if waiting && !error && (!preparingTranscode || playingFastLane)}
 		<div class="pointer-events-none absolute inset-0 flex items-center justify-center">
 			<Spinner class="size-10 text-muted" label={t('player.buffering')} />
 		</div>
@@ -2089,7 +2213,7 @@
 	     the shade (Back, and the settings' Open with while a transcode is prepared):
 	     centred on the whole player, the deck covered Back to details on a phone on
 	     its side, and on an upright phone the note ran over the seek bar. -->
-	{#if preparingTranscode}
+	{#if preparingTranscode && !playingFastLane}
 		<div class={NOTE_SHADE}>
 			<div class={noteRoom} style:bottom={`${footHeight}px`}>
 				<div class="m-auto flex max-w-md flex-col items-center gap-3">

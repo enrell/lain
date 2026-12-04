@@ -102,6 +102,7 @@ export const SETTING_ENTRIES: SettingEntry[] = [
 	{ id: 'libraryPin', href: '/settings/libraries', anchor: 'pin', keywords: 'pin private unlock lock hidden library', admin: true, manager: true },
 	{ id: 'roots', href: '/settings/libraries', anchor: 'roots', keywords: 'root roots mapping portable path drive move machine', admin: true },
 	{ id: 'scan', href: '/settings/libraries', anchor: 'scan', keywords: 'scan rescan index refresh', admin: true, manager: true },
+	{ id: 'tagger', href: '/settings/libraries', anchor: 'tagger', keywords: 'tag tagger ai joytag haruka keyframes genres visual standardize start stop pause', admin: true },
 	{ id: 'users', href: '/settings/users', anchor: 'users', keywords: 'accounts roles admin disable reset password access libraries audience kids children parental', admin: true },
 	{ id: 'mode', href: '/settings/transcoding', anchor: 'mode', keywords: 'auto custom policy transcode', admin: true },
 	{ id: 'delivery', href: '/settings/transcoding', anchor: 'delivery', keywords: 'hls segment timeout throttle progressive delivery stream', admin: true },

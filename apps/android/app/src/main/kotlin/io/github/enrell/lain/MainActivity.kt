@@ -52,6 +52,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.lifecycleScope
 import io.github.enrell.lain.core.Item
 import io.github.enrell.lain.download.DownloadService
 import io.github.enrell.lain.ui.AppViewModel
@@ -94,12 +95,44 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     /** Set by the player while a video plays: leaving the app then keeps the picture in a corner. */
     var leaveToPip: (() -> Unit)? = null
+
+    private var appVm: AppViewModel? = null
+    private var privacyJob: Job? = null
+
+    private fun sealPrivateNow() {
+        appVm?.sealPrivateLibraries()
+        graph.purgePrivateCaches()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (isInPictureInPictureMode) return
+        val at = System.currentTimeMillis()
+        graph.prefs.backgroundedAt = at
+        privacyJob?.cancel()
+        privacyJob = lifecycleScope.launch {
+            delay(PRIVATE_ABSENCE_MS)
+            if (graph.prefs.backgroundedAt == at) sealPrivateNow()
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        privacyJob?.cancel()
+        val away = graph.prefs.backgroundedAt
+        if (away > 0) {
+            if (System.currentTimeMillis() - away >= PRIVATE_ABSENCE_MS) sealPrivateNow()
+            graph.prefs.backgroundedAt = 0
+        }
+        appVm?.foreground()
+    }
 
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
@@ -114,6 +147,12 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(statusBarStyle = dark, navigationBarStyle = dark)
         requestedOrientation = io.github.enrell.lain.ui.screens.restOrientation(this)
         val graph = this.graph
+        // Process death cannot run the five-minute timer. Before any cached
+        // catalog can paint, apply an expired absence seal synchronously.
+        val away = graph.prefs.backgroundedAt
+        if (away > 0 && System.currentTimeMillis() - away >= PRIVATE_ABSENCE_MS) {
+            graph.purgePrivateCaches()
+        }
         setContent {
             var themeId by remember { mutableStateOf(graph.prefs.theme) }
             val tokens = remember(themeId) { graph.themes.load(themeId) }
@@ -136,6 +175,7 @@ class MainActivity : ComponentActivity() {
             }
             LainTheme(tokens, palette) {
                 val vm: AppViewModel = viewModel { AppViewModel(graph.core, rememberServer = { graph.prefs.server = it }) }
+                appVm = vm
                 LaunchedEffect(Unit) { if (vm.state.value.phase == Phase.Starting) vm.start(graph.prefs.server) }
                 Root(graph, vm, themeId) {
                     themeId = it
@@ -154,6 +194,8 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
+
+private const val PRIVATE_ABSENCE_MS = 5L * 60 * 1000
 
 private fun labelOf(id: String): Int = when (id) {
     "home" -> R.string.nav_home

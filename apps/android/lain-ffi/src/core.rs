@@ -337,7 +337,13 @@ impl LainCore {
             match all_items(&b.client).await {
                 Ok(items) => {
                     let at = now_ms();
-                    b.cache.save_catalog(&items, at);
+                    // Fail closed on privacy classification: when the library
+                    // list cannot be read, the online answer is still served
+                    // but no unclassifiable snapshot is written to disk.
+                    if let Ok(libs) = b.client.libraries().await {
+                        let private: Vec<String> = libs.into_iter().filter(|l| l.private).map(|l| l.id).collect();
+                        b.cache.save_catalog(&items, at, &private);
+                    }
                     Ok(CatalogSnapshot {
                         items: items.iter().map(Item::from).collect(),
                         from_cache: false,
@@ -496,6 +502,14 @@ impl LainCore {
             })
         })
         .await
+    }
+
+    /// Removes private-library rows and cached art from this server's
+    /// offline snapshot. The login/session is untouched. Returns how many
+    /// catalog rows were removed.
+    pub fn purge_private_cache(&self) -> Result<i64, LainError> {
+        let b = self.backend()?;
+        Ok(b.cache.purge_private() as i64)
     }
 
     /// Locks a private library again for this session.

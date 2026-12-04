@@ -413,4 +413,7 @@
     <string name="mark_all_unread">Mark all unread</string>
     <string name="filter_any">Any</string>
     <string name="reader_way_down">Webtoon</string>
+    <string name="player_effect_renderer">Render effects</string>
+    <string name="player_effect_device">This device</string>
+    <string name="player_effect_server">Server GPU</string>
 </resources>
