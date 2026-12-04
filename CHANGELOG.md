@@ -5,6 +5,35 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+- **Visual tagging** (JoyTag/Haruka): libraries can opt into visual tag
+  enrichment per library in Settings → Libraries — off by default; the
+  model downloads only when the operator enables it.
+- **Server-rendered video effects on Android**: the player chooses where
+  Anime4K runs — this device (Media3 shaders) or the server GPU — and the
+  nine Anime4K shaders now ship in the app, so device rendering works.
+- **Playback latency hiding** (D-315): server-rendered effect sessions
+  start with a hybrid fast lane (plain picture first, the enhancement
+  swaps in without moving the clock), the item page pre-warms the session
+  before play is pressed, effect sessions encode 2-second HLS segments
+  and the player polls startup status faster.
+
+### Fixed
+- **ASS subtitles in MKV** (D-314): extraction now renders ASS through
+  lain-subtitle instead of ffmpeg's conversion, keeping the placement of
+  signs and titles as WebVTT cue settings — no more overlapping piles or
+  long signs stuck under the dialogue; bold/italic survive, positioned
+  signs no longer vanish (`\pos` vs `\p1`) and cues follow the session's
+  start when seeking.
+- **Android privacy**: libraries sealed private no longer leak through
+  the offline cache — after five minutes away the private rows, cached
+  images and navigation state are cleared while the session stays logged
+  in.
+- **Recently added** (D-313): a rescan no longer marks every title as just
+  added. Each file keeps the time it arrived (the earlier of when Lain
+  first saw it and the file's own time), so the newest files lead again;
+  libraries open newest first.
+
 ## [0.3.2] - 2026-11-28
 
 ### Added
