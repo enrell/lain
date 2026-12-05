@@ -980,12 +980,20 @@ fn subtitles(app: &App, w: &WReq, v: &Verified) -> Out {
             action: transcode::ACTION_SUBTITLES.into(),
             file_path: it.file_path.clone(),
             subtitle_stream: Some(index),
-            start_sec,
             settings: settings(app),
             ..V3Request::default()
         };
         return match v3(app, req) {
-            Ok(s) if !s.subtitle_path.is_empty() => vtt(&s.subtitle_path),
+            Ok(s) if !s.subtitle_path.is_empty() => {
+                if start_sec <= 0.0 {
+                    vtt(&s.subtitle_path)
+                } else {
+                    match std::fs::read_to_string(&s.subtitle_path) {
+                        Ok(text) => Reply::bytes(200, "text/vtt; charset=utf-8", transcode::session_webvtt(&text, start_sec).into_bytes()).into(),
+                        Err(_) => Reply::err(404, "file unavailable").into(),
+                    }
+                }
+            }
             Ok(_) => Reply::err(500, "bad subtitle result").into(),
             Err(e) => {
                 tracing::warn!(item = %it.id, stream = index, err = %e, "subtitle extraction failed");

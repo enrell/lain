@@ -2409,7 +2409,7 @@ fn extract_subtitle(spec: &SourceSpec, s: &RawStream, out: &Path, format: &str) 
 
 /// The session-relative WebVTT: a session whose video starts at
 /// `start_sec` must not also wait that long for its cues.
-fn session_webvtt(text: &str, start_sec: f64) -> String {
+pub fn session_webvtt(text: &str, start_sec: f64) -> String {
     let ms = if start_sec.is_finite() && start_sec > 0.0 { (start_sec * 1000.0).round() as i64 } else { 0 };
     lain_subtitle::shift_webvtt(text, ms)
 }
