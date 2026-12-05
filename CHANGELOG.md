@@ -3,6 +3,37 @@
 All notable changes to the Lain media server are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [Unreleased]
+
+### Fixed
+- **Embedded subtitles that never loaded**: a player that gave up waiting
+  for an extraction asked again, and each request started its own ffmpeg
+  run into the same temporary file, clobbering the others ("no subtitle
+  file produced"). One request now extracts and the others wait for its
+  result; the Android player also waits as long as the server may take
+  for a subtitle (5 min) instead of Media3's 8 s, keeping the short
+  timeout for video.
+- **Subtitles and the clock ahead of the picture in copied sessions**: a
+  session that copies the video (remux) can only begin at a keyframe,
+  and ffmpeg began it at the one before the asked start, so cues shifted
+  by the asked start and the player's clock ran seconds ahead (4 s
+  measured). The server now finds that keyframe, starts the session just
+  past it (ffmpeg pulls a seek back by 3/23 s, which landed `-ss` on a
+  keyframe one GOP earlier) and reports it as the status's `start_sec`;
+  the Android app and the web player count positions and subtitle shifts
+  from it (the web's fast lane is dropped when a copy would not share the
+  effect session's timeline). A session
+  that takes over at the resume point on Android also uses its own
+  shifted subtitles instead of the first delivery's.
+- **Android Anime4K on the device**: the passes were laid out for the
+  screen as held at the first frame, still upright for a wide film, so
+  every upscaling pass was skipped for the whole play. The layout now
+  assumes the screen held the picture's way.
+- **Android Anime4K on the server**: a server that cannot render effects
+  played the plain picture with the device shaders off, so no effect ran
+  anywhere. The app now says why, plays the original delivery and renders
+  the effect on the device.
+
 ## [0.4.0] - 2026-12-04
 
 ### Added

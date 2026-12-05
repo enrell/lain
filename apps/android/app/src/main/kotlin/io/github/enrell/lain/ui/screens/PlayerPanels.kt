@@ -254,6 +254,9 @@ internal fun BoxScope.PlaybackPanel(ui: PlayerUi, moves: PlayerMoves, model: Pla
             }
         }
         ui.effectError?.let { Text(stringResource(R.string.player_effect_failed, it), color = l.danger, fontSize = 12.sp, lineHeight = 16.sp) }
+        if (ui.effect != VideoEffect.Off && state.serverEffectDropped.isNotEmpty()) {
+            Text(stringResource(R.string.player_effect_server_dropped, state.serverEffectDropped), color = l.muted, fontSize = 12.sp, lineHeight = 16.sp)
+        }
         Text(stringResource(R.string.player_effects_hint), Modifier.padding(bottom = 4.dp), color = l.muted, fontSize = 12.sp, lineHeight = 16.sp)
         // How it is reaching you, as a fact with its name (not more help text under Upscaling).
         src?.note?.takeIf { it.isNotBlank() }?.let { note ->

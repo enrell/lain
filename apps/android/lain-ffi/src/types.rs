@@ -252,6 +252,11 @@ pub struct PlaySource {
     /// The audio stream an HLS session was asked for; `None` is the
     /// server's choice (the account's audio language, else the default).
     pub audio_stream: Option<i64>,
+    /// Why a session asked for a video effect plays without it (the
+    /// server's note: no effect renderer, an HDR source, ...); empty when
+    /// the effect is in the frames or none was asked for.
+    #[uniffi(default = "")]
+    pub effect_dropped: String,
 }
 
 /// A work kept as a favourite: its kind and title, and the catalog item it

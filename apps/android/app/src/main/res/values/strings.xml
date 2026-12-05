@@ -416,4 +416,5 @@
     <string name="player_effect_renderer">Render effects</string>
     <string name="player_effect_device">This device</string>
     <string name="player_effect_server">Server GPU</string>
+    <string name="player_effect_server_dropped">The server cannot render effects (%1$s): this device renders them.</string>
 </resources>

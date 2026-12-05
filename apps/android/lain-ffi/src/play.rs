@@ -13,7 +13,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use lain_api::{MediaStream, PlaybackPlan, TranscodeSelection};
+use lain_api::{MediaStream, PlaybackPlan, TranscodeSelection, TranscodeStatus};
 use lain_client::Client;
 
 use crate::LainCore;
@@ -164,8 +164,26 @@ fn selection(
     }
 }
 
+/// Why a session asked for `effect` plays without it, as the web player
+/// says it: the server lists `video effect (<id>)` among the reasons of a
+/// session that renders one, and answers one it cannot render with the
+/// plain session and its `fallback` note. Empty when nothing was dropped.
+fn effect_dropped(effect: &str, st: &TranscodeStatus) -> String {
+    if effect.is_empty() || st.reasons.iter().any(|r| r.starts_with("video effect")) {
+        return String::new();
+    }
+    if st.fallback.is_empty() { "the server did not render the effect".into() } else { st.fallback.clone() }
+}
+
+/// The source second a session's zero stands for: where the server says
+/// it began (a copied video stream starts at the keyframe before the
+/// asked time), else where it was asked to.
+fn session_start(asked: f64, st: &TranscodeStatus) -> f64 {
+    st.start_sec.filter(|s| s.is_finite() && *s >= 0.0).unwrap_or(asked)
+}
+
 /// Starts or joins an HLS session and waits until it can be played.
-async fn hls(c: &Client, item_id: &str, sel: TranscodeSelection) -> Result<String, LainError> {
+async fn hls(c: &Client, item_id: &str, sel: TranscodeSelection) -> Result<TranscodeStatus, LainError> {
     let mut st = c.start_transcode(item_id, TranscodeSelection { delivery: "hls".into(), ..sel }).await?;
     let deadline = tokio::time::Instant::now() + HLS_READY_WAIT;
     while !(st.playable || st.state == "ready") {
@@ -181,7 +199,7 @@ async fn hls(c: &Client, item_id: &str, sel: TranscodeSelection) -> Result<Strin
         tokio::time::sleep(Duration::from_millis(500)).await;
         st = c.transcode_status(item_id, &st.session).await?;
     }
-    Ok(st.session)
+    Ok(st)
 }
 
 pub(crate) async fn resolve(
@@ -213,6 +231,7 @@ pub(crate) async fn resolve(
             session: String::new(),
             audio: Vec::new(),
             audio_stream: None,
+            effect_dropped: String::new(),
         });
     }
     let plan: PlaybackPlan = c.playback_plan_for(&item_id, CLIENT, Some(caps)).await?;
@@ -223,9 +242,11 @@ pub(crate) async fn resolve(
     let audio = audio_tracks(&plan.streams);
     let duration = plan.duration_sec.or(known);
     if plan.mode == "transcode" {
-        let subs = subtitles_fn(c, &item_id, &plan.streams, start).await;
         let audio_stream = audio_in(&plan.streams, &audio_language);
-        let session = hls(c, &item_id, selection(start, "", None, audio_stream, "")).await?;
+        let st = hls(c, &item_id, selection(start, "", None, audio_stream, "")).await?;
+        let zero = session_start(start, &st);
+        let session = st.session;
+        let subs = subtitles_fn(c, &item_id, &plan.streams, zero).await;
         let note = if plan.profile.is_empty() {
             "transcode · HLS".into()
         } else {
@@ -235,13 +256,15 @@ pub(crate) async fn resolve(
             kind: SourceKind::Hls,
             url: c.hls_url(&item_id, &session)?,
             note,
+            // The resume point, inside a session that may begin a little before it.
             start_sec: start,
-            offset_sec: start,
+            offset_sec: zero,
             duration_sec: duration,
             subtitles: subs,
             session,
             audio,
             audio_stream,
+            effect_dropped: String::new(),
         });
     }
     let subs = subtitles_fn(c, &item_id, &plan.streams, 0.0).await;
@@ -257,6 +280,7 @@ pub(crate) async fn resolve(
         session: String::new(),
         audio,
         audio_stream: None,
+        effect_dropped: String::new(),
     })
 }
 
@@ -284,18 +308,21 @@ impl LainCore {
         let b = self.backend()?;
         self.run(async move {
             let c = &b.client;
-            let session = hls(c, &item_id, selection(start_sec, "", Some(stream), None, "")).await?;
+            let st = hls(c, &item_id, selection(start_sec, "", Some(stream), None, "")).await?;
+            let zero = session_start(start_sec.max(0.), &st);
+            let session = st.session;
             Ok(PlaySource {
                 kind: SourceKind::Hls,
                 url: c.hls_url(&item_id, &session)?,
                 note: "transcode · HLS · subtitles burned in".into(),
                 start_sec: start_sec.max(0.),
-                offset_sec: start_sec.max(0.),
+                offset_sec: zero,
                 duration_sec: None,
                 subtitles: Vec::new(),
                 session,
                 audio: Vec::new(),
                 audio_stream: None,
+                effect_dropped: String::new(),
             })
         })
         .await
@@ -321,14 +348,16 @@ impl LainCore {
         self.run(async move {
             let c = &b.client;
             let start = start_sec.max(0.);
-            let session =
-                hls(c, &item_id, selection(start, &quality, burn_stream, audio_stream, &video_effect)).await?;
+            let st = hls(c, &item_id, selection(start, &quality, burn_stream, audio_stream, &video_effect)).await?;
+            let effect_dropped = effect_dropped(&video_effect, &st);
+            let zero = session_start(start, &st);
+            let session = st.session;
             let (mut subtitles, mut audio) = (Vec::new(), Vec::new());
-            if burn_stream.is_none() {
-                if let Ok(plan) = c.playback_plan_for(&item_id, CLIENT, None).await {
-                    subtitles = subtitles_fn(c, &item_id, &plan.streams, start).await;
-                    audio = audio_tracks(&plan.streams);
-                }
+            if burn_stream.is_none()
+                && let Ok(plan) = c.playback_plan_for(&item_id, CLIENT, None).await
+            {
+                subtitles = subtitles_fn(c, &item_id, &plan.streams, zero).await;
+                audio = audio_tracks(&plan.streams);
             }
             let mut note = String::from("transcode · HLS");
             if !quality.is_empty() {
@@ -338,7 +367,7 @@ impl LainCore {
             if burn_stream.is_some() {
                 note.push_str(" · subtitles burned in");
             }
-            if !video_effect.is_empty() {
+            if !video_effect.is_empty() && effect_dropped.is_empty() {
                 note.push_str(" · ");
                 note.push_str(&video_effect);
             }
@@ -346,13 +375,15 @@ impl LainCore {
                 kind: SourceKind::Hls,
                 url: c.hls_url(&item_id, &session)?,
                 note,
+                // Where the viewer is, inside a session that may begin a little before it.
                 start_sec: start,
-                offset_sec: start,
+                offset_sec: zero,
                 duration_sec: None,
                 subtitles,
                 session,
                 audio,
                 audio_stream,
+                effect_dropped,
             })
         })
         .await
@@ -461,6 +492,36 @@ mod tests {
         assert_eq!(a.iter().map(|t| t.stream).collect::<Vec<_>>(), [1, 2, 3, 4]);
         assert_eq!((a[0].label.as_str(), a[0].language.as_str(), a[0].default), ("eng · AAC", "eng", true));
         assert_eq!((a[3].language.as_str(), a[3].default), ("und", false));
+    }
+
+    #[test]
+    fn a_session_counts_from_where_the_server_began_it() {
+        // A copied stream began at the keyframe before the asked 38 s.
+        let moved = TranscodeStatus { start_sec: Some(31.25), ..Default::default() };
+        assert_eq!(session_start(38.0, &moved), 31.25);
+        // A keyframe at the very start is a start too, not "nothing said".
+        assert_eq!(session_start(5.0, &TranscodeStatus { start_sec: Some(0.0), ..Default::default() }), 0.0);
+        // An encode, or an older server: the asked start.
+        assert_eq!(session_start(38.0, &TranscodeStatus::default()), 38.0);
+    }
+
+    #[test]
+    fn a_dropped_effect_says_why() {
+        let rendered = TranscodeStatus {
+            reasons: vec!["container (mkv)".into(), "video effect (anime4k-a)".into()],
+            ..Default::default()
+        };
+        assert_eq!(effect_dropped("anime4k-a", &rendered), "");
+        // A server without an effect renderer plays the plain session and says why in `fallback`.
+        let plain = TranscodeStatus {
+            reasons: vec!["container (mkv)".into()],
+            fallback: "video effects are unavailable on this server".into(),
+            ..Default::default()
+        };
+        assert_eq!(effect_dropped("anime4k-a", &plain), "video effects are unavailable on this server");
+        assert_eq!(effect_dropped("anime4k-a", &TranscodeStatus::default()), "the server did not render the effect");
+        // Nothing asked, nothing dropped.
+        assert_eq!(effect_dropped("", &plain), "");
     }
 
     #[test]

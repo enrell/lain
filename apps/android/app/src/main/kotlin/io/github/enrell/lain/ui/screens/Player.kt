@@ -58,6 +58,7 @@ import io.github.enrell.lain.graph
 import io.github.enrell.lain.player.Anime4kEffect
 import io.github.enrell.lain.player.DeviceCaps
 import io.github.enrell.lain.player.VideoEffect
+import io.github.enrell.lain.player.playerDataSource
 import io.github.enrell.lain.ui.PlayerModel
 import io.github.enrell.lain.ui.theme.LocalLain
 import kotlinx.coroutines.CoroutineScope
@@ -99,8 +100,12 @@ private fun rememberedOf(prefs: io.github.enrell.lain.Prefs, title: String) =
  * Media3's own preferences go; the subtitles are settled once the tracks
  * are known ([settleText]).
  */
+@OptIn(UnstableApi::class)
 private fun newPlayer(context: Context, title: String, tracks: TrackPrefs): ExoPlayer =
-    ExoPlayer.Builder(context).build().apply {
+    ExoPlayer.Builder(context)
+        // Subtitle requests wait for the server's extraction (PlayerHttp.kt).
+        .setMediaSourceFactory(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(playerDataSource(context)))
+        .build().apply {
         val start = startTracks(tracks, rememberedOf(context.graph.prefs, title))
         trackSelectionParameters = trackSelectionParameters.buildUpon().apply {
             start.audioLanguage?.let { setPreferredAudioLanguage(it) }
@@ -350,10 +355,18 @@ fun PlayerScreen(
     LaunchedEffect(itemId, src != null) {
         if (src != null && src.kind != SourceKind.OFFLINE && ui.board == null) ui.board = graph.storyboard(itemId)
     }
+    // The server was asked for the effect and could not render it: say why,
+    // and this device renders it instead (the setting stays as chosen).
+    val serverDropped = state.serverEffectDropped
+    LaunchedEffect(serverDropped) {
+        if (serverDropped.isNotEmpty()) {
+            ui.note.value = context.getString(R.string.player_effect_server_dropped, serverDropped)
+        }
+    }
     // The video effect: Media3 runs the shaders on each decoded frame.
-    LaunchedEffect(ui.effect, ui.effectRenderer, src != null) {
+    LaunchedEffect(ui.effect, ui.effectRenderer, serverDropped, src != null) {
         if (src == null) return@LaunchedEffect
-        if (ui.effect == VideoEffect.Off || ui.effectRenderer == "server") {
+        if (ui.effect == VideoEffect.Off || (ui.effectRenderer == "server" && serverDropped.isEmpty())) {
             if (ui.effectsOn) player.setVideoEffects(emptyList())
             ui.effectsOn = false
         } else {
