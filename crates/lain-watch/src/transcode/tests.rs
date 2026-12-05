@@ -83,6 +83,7 @@ fn rig(tag: &str, gated: bool) -> Rig {
             Ok(())
         })),
         clock: Some(Arc::new(move || c.load(Ordering::SeqCst))),
+        ..Default::default()
     };
     let t = Transcoder::with_hooks(&dir.join("transcodes"), hooks);
     Rig { t, dir, src: src.to_string_lossy().into_owned(), clock, gate: gated.then_some(tx) }
@@ -463,6 +464,195 @@ fn subtitle_extraction_policy() {
     assert_eq!(r.t.invoke_v3(&s).unwrap_err().msg, "subtitle_stream is not a subtitle track");
 }
 
+/// A fake ffmpeg for subtitle extraction: counts its runs in `$CTL/runs`,
+/// creates its output at once (as ffmpeg does) and fills it in only after
+/// a while, so overlapping runs would meet mid-write. POSIX sh (CI's dash).
+#[cfg(unix)]
+const SLOW_SUBTITLE_FFMPEG: &str = r#"#!/bin/sh
+ctl="$LAIN_TEST_CTL"
+for last; do :; done
+echo run >> "$ctl/runs"
+: > "$last"
+sleep 0.6
+printf 'WEBVTT\n\n00:00:00.500 --> 00:00:02.000\nHello\n' > "$last"
+"#;
+
+/// A player retries a subtitle request it gave up waiting for, so the same
+/// stream is asked for again while ffmpeg still reads the source. Each
+/// request used to start its own extraction into the one temporary file,
+/// and the runs clobbered each other into "no subtitle file produced";
+/// now one extracts and the others wait for its result.
+#[cfg(unix)]
+#[test]
+fn overlapping_requests_for_one_subtitle_extract_once() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = lain_store::test_dir("tc-subs-once");
+    let ctl = dir.join("ctl");
+    std::fs::create_dir_all(&ctl).unwrap();
+    let ffmpeg = dir.join("ffmpeg");
+    std::fs::write(&ffmpeg, SLOW_SUBTITLE_FFMPEG.replace("$LAIN_TEST_CTL", &ctl.to_string_lossy())).unwrap();
+    std::fs::set_permissions(&ffmpeg, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let src = dir.join("Show.mkv");
+    std::fs::write(&src, b"not really media").unwrap();
+    let hooks = Hooks {
+        probe: Some(Arc::new(|_: &Path| {
+            let mut r = report("h264");
+            r.streams.push(RawStream {
+                index: 2,
+                codec_type: "subtitle".into(),
+                codec_name: "subrip".into(),
+                ..Default::default()
+            });
+            Ok(r)
+        })),
+        caps: Some(Arc::new(|_: &TranscodeSettings| Capabilities::default())),
+        run: None,
+        clock: None,
+        ..Default::default()
+    };
+    let t = Transcoder::with_hooks(&dir.join("transcodes"), hooks);
+    let mut settings = st::defaults();
+    settings.ffmpeg_path = ffmpeg.to_string_lossy().into_owned();
+    let ask = V3Request {
+        action: ACTION_SUBTITLES.into(),
+        file_path: src.to_string_lossy().into_owned(),
+        subtitle_stream: Some(2),
+        settings,
+        ..V3Request::default()
+    };
+    let answers: Vec<Result<V3Status, Error>> = std::thread::scope(|s| {
+        let runs: Vec<_> = (0..4)
+            .map(|i| {
+                let (t, ask) = (&t, ask.clone());
+                s.spawn(move || {
+                    // Staggered like a player's retries, all inside the first run.
+                    std::thread::sleep(Duration::from_millis(100 * i));
+                    t.invoke_v3(&ask)
+                })
+            })
+            .collect();
+        runs.into_iter().map(|h| h.join().unwrap()).collect()
+    });
+    for a in &answers {
+        let a = a.as_ref().unwrap_or_else(|e| panic!("a request failed: {e:?}"));
+        let vtt = std::fs::read_to_string(&a.subtitle_path).unwrap();
+        assert!(vtt.contains("Hello"), "{vtt}");
+    }
+    let runs = std::fs::read_to_string(ctl.join("runs")).unwrap();
+    assert_eq!(runs.lines().count(), 1, "one extraction for four requests");
+    // Cached from then on: no new run.
+    t.invoke_v3(&ask).unwrap();
+    assert_eq!(std::fs::read_to_string(ctl.join("runs")).unwrap().lines().count(), 1);
+    t.close();
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn the_last_keyframe_before_the_start() {
+    let csv = "31.250000,K__\n31.291667,___\n35.000000,___\n41.666667,K__\n";
+    assert_eq!(last_keyframe(csv, 38.0), Some(31.25));
+    assert_eq!(last_keyframe(csv, 41.6666), Some(41.666667), "a start on the keyframe is that keyframe");
+    assert_eq!(last_keyframe(csv, 20.0), None);
+    assert_eq!(last_keyframe("N/A,K__\n\n", 5.0), None);
+}
+
+/// A session that copies the video starts at the keyframe before the
+/// asked time (ffmpeg cannot cut a copied stream elsewhere), and says so:
+/// the client's clock and the subtitle shift count from there. Measured
+/// before: asked 35.2 s, the picture began at the 31.25 s keyframe, and
+/// the subtitles ran 4 s ahead of it.
+#[test]
+fn a_copied_session_starts_at_its_keyframe_and_says_so() {
+    let dir = lain_store::test_dir("tc-keyframe");
+    std::fs::create_dir_all(&dir).unwrap();
+    let src = dir.join("Show.mkv");
+    std::fs::write(&src, b"not really media").unwrap();
+    let asked = Arc::new(Mutex::new(Vec::<(i64, f64)>::new()));
+    let seen = asked.clone();
+    let hooks = Hooks {
+        probe: Some(Arc::new(|_: &Path| Ok(report("h264")))),
+        caps: Some(Arc::new(|_: &TranscodeSettings| {
+            let mut c = Capabilities::default();
+            c.encoders.insert("libx264".into());
+            c
+        })),
+        run: Some(Arc::new(|ctx: &RunCtx| {
+            std::fs::create_dir_all(&ctx.paths.hls_dir).unwrap();
+            let raw = "#EXTM3U\n#EXT-X-MAP:URI=\"init.mp4\"\n#EXTINF:2.0,\nseg00000.m4s\n#EXT-X-ENDLIST\n";
+            std::fs::write(ctx.paths.hls_dir.join(hls::RAW_PLAYLIST), raw).unwrap();
+            std::fs::write(ctx.paths.hls_dir.join("init.mp4"), b"init").unwrap();
+            std::fs::write(ctx.paths.hls_dir.join("seg00000.m4s"), b"seg").unwrap();
+            Ok(())
+        })),
+        keyframe: Some(Arc::new(move |_: &Path, index, start| {
+            seen.lock().unwrap().push((index, start));
+            Some(31.25)
+        })),
+        ..Default::default()
+    };
+    let t = Transcoder::with_hooks(&dir.join("transcodes"), hooks);
+    let start = V3Request {
+        action: ACTION_START.into(),
+        file_path: src.to_string_lossy().into_owned(),
+        delivery: "hls".into(),
+        start_sec: 38.0,
+        settings: st::defaults(),
+        ..V3Request::default()
+    };
+    let a = t.invoke_v3(&start).unwrap();
+    assert_eq!(a.method, "remux");
+    assert_eq!(a.start_sec, Some(31.25));
+    assert_eq!(*asked.lock().unwrap(), [(0, 38.0)], "the video stream, at the asked time");
+    // On the wire, for the client.
+    assert_eq!(serde_json::to_value(a.public()).unwrap()["start_sec"], 31.25);
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let ready = loop {
+        let s = t
+            .invoke_v3(&V3Request { action: ACTION_STATUS.into(), session: a.session.clone(), ..start.clone() })
+            .unwrap();
+        if s.state == READY {
+            break s;
+        }
+        assert!(Instant::now() < deadline, "never ready: {s:?}");
+        std::thread::sleep(Duration::from_millis(10));
+    };
+    assert_eq!(ready.start_sec, Some(31.25));
+    // The same ask again is the cached session, still saying where it starts.
+    let again = t.invoke_v3(&start).unwrap();
+    assert!(again.cached);
+    assert_eq!((again.session.as_str(), again.start_sec), (a.session.as_str(), Some(31.25)));
+    // From the top, nothing moves and nothing is looked up.
+    let top = t.invoke_v3(&V3Request { start_sec: 0.0, ..start.clone() }).unwrap();
+    assert_eq!(top.start_sec, None);
+    assert!(serde_json::to_value(top.public()).unwrap().get("start_sec").is_none());
+    assert_eq!(asked.lock().unwrap().len(), 1);
+    t.close();
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn an_encoded_session_starts_where_asked() {
+    let r = rig("tc-keyframe-enc", false);
+    // MPEG-4 Part 2 is never copied: the encode seeks to the frame.
+    let enc = Transcoder::with_hooks(
+        &r.dir.join("enc"),
+        Hooks {
+            probe: Some(Arc::new(|_: &Path| Ok(report("mpeg4")))),
+            caps: Some(Arc::new(|_: &TranscodeSettings| {
+                let mut c = Capabilities::default();
+                c.encoders.insert("libx264".into());
+                c
+            })),
+            run: Some(Arc::new(|_: &RunCtx| Err("not run here".into()))),
+            keyframe: Some(Arc::new(|_: &Path, _, _| panic!("an encode never looks for a keyframe"))),
+            ..Default::default()
+        },
+    );
+    let s = enc.invoke_v3(&V3Request { delivery: "hls".into(), start_sec: 38.0, ..req(&r, ACTION_START) }).unwrap();
+    assert_eq!((s.method.as_str(), s.start_sec), ("transcode", None));
+    enc.close();
+}
+
 #[test]
 fn legacy_prepare_waits_for_the_file() {
     let r = rig("tc-v1", false);
@@ -560,6 +750,7 @@ fn a_software_retry_starts_from_a_clean_hls_directory() {
         })),
         run: None,
         clock: None,
+        ..Default::default()
     };
     let t = Transcoder::with_hooks(&dir.join("transcodes"), hooks);
     let mut settings = st::defaults();
@@ -1090,7 +1281,17 @@ fn an_ass_extraction_lands_as_webvtt() {
     .unwrap();
     let src = dir.join("Show.mkv");
     let mux = std::process::Command::new(&ffmpeg)
-        .args(["-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-f", "lavfi", "-i", "testsrc=duration=1:size=64x64:rate=1"])
+        .args([
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-nostdin",
+            "-y",
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc=duration=1:size=64x64:rate=1",
+        ])
         .arg("-i")
         .arg(&ass)
         .args(["-map", "0:v", "-map", "1:s", "-c:v", "libx264", "-c:s", "ass"])

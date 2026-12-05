@@ -26,7 +26,7 @@ enum class VideoEffect(val id: String, val label: String) {
     Off("off", "Off"),
     ModeA("anime4k-a", "Anime4K Mode A"),
     ModeAA("anime4k-aa", "Anime4K Mode A+A"),
-    Lite("anime4k-lite", "Anime4K Lite"),
+    Lite("anime4k-lite", "Anime4K Lite (no upscale)"),
     DogX2("anime4k-dog-x2", "Anime4K DoG ×2");
 
     companion object {
@@ -151,6 +151,21 @@ private val DOG_X2 = listOf(
 }""",
     ),
 )
+
+/**
+ * The view the passes are laid out for: [viewW]×[viewH] held the way the
+ * [frameW]×[frameH] picture is. Media3 asks for the layout at the first
+ * frame, and never again for a frame of the same size; the player turns
+ * the screen to the picture's shape only once that frame is known, so the
+ * view measured then is still upright for a wide film. Laid out for the
+ * upright view, the packs' `WHEN OUTPUT.w MAIN.w / 1.2 >` skipped every
+ * upscaling pass for the whole play and only the subtle restore passes
+ * ran: the effect looked off. A screen kept upright on purpose (the
+ * orientation setting) then upscales more than it shows, which costs GPU
+ * time but not the picture.
+ */
+fun shownBox(frameW: Int, frameH: Int, viewW: Int, viewH: Int): Pair<Int, Int> =
+    if ((frameW >= frameH) != (viewW >= viewH)) viewH to viewW else viewW to viewH
 
 /** The shader files of a preset, in order (the web client's chains). */
 fun packFiles(effect: VideoEffect): List<String> = when (effect) {
@@ -326,7 +341,7 @@ private class Anime4kProgram(
     private fun prepare(width: Int, height: Int) {
         for (t in textures) GLES20.glDeleteTextures(1, intArrayOf(t.id), 0)
         textures.clear()
-        val (viewW, viewH) = display()
+        val (viewW, viewH) = display().let { (w, h) -> shownBox(width, height, w, h) }
         val fit = min(max(1, viewW).toFloat() / width, max(1, viewH).toFloat() / height)
         val target = max(1, (width * fit).roundToInt()) to max(1, (height * fit).roundToInt())
         val limit = IntArray(1)

@@ -43,6 +43,11 @@ impl Capabilities {
     }
 }
 
+/// How far past a keyframe a session moved to it seeks (see
+/// `EncodePlan::ffmpeg_args`): beyond ffmpeg's 3/23 s seek pull-back,
+/// well inside any GOP.
+pub const KEYFRAME_SEEK_PAST_SEC: f64 = 0.2;
+
 /// One resolved session policy.
 #[derive(Debug, Clone, Default)]
 pub struct EncodePlan {
@@ -86,9 +91,24 @@ pub struct EncodePlan {
     /// its init segment and segments under their own names
     /// (`hls::RETRY_PREFIX`), never the failed attempt's URLs.
     pub software_retry: bool,
+    /// Set when the session begins at an earlier keyframe than the
+    /// `start_sec` it was asked for (a copied video stream cannot start
+    /// between keyframes); `spec.start_sec` then holds that keyframe.
+    pub moved_start: Option<f64>,
 }
 
 impl EncodePlan {
+    /// Starts the session at `keyframe`, the one at or before the asked
+    /// time that a copied video stream really begins at: the source time
+    /// the session's zero stands for, which subtitle shifts and the
+    /// client's positions count from. Only a copy moves, and only back.
+    pub fn start_at_keyframe(&mut self, keyframe: f64) {
+        if self.copy_video && keyframe.is_finite() && keyframe >= 0.0 && keyframe < self.spec.start_sec {
+            self.spec.start_sec = keyframe;
+            self.moved_start = Some(keyframe);
+        }
+    }
+
     pub fn is_hls(&self) -> bool {
         self.delivery == st::DELIVERY_HLS
     }

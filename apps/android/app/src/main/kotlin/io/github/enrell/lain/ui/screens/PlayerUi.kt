@@ -36,8 +36,10 @@ internal class PlayerUi(prefs: Prefs) {
     var muted by mutableStateOf(false)
     var speed by mutableStateOf(prefs.speed)
     var fill by mutableStateOf(false)
-    val subtitleScale = listOf(0.8f, 1f, 1.3f)[prefs.subtitleSize.coerceIn(0, 2)]
-    val subtitleBox = prefs.subtitleBox
+    /** Small, medium or large (0..2), and on a black box or outlined: set in the player or in Settings. */
+    var subtitleSize by mutableStateOf(prefs.subtitleSize.coerceIn(0, 2))
+    val subtitleScale: Float get() = listOf(0.8f, 1f, 1.3f)[subtitleSize]
+    var subtitleBox by mutableStateOf(prefs.subtitleBox)
 
     // What just changed (the audio track, a speed kept from before), said over
     // the picture by [NoteLine], which clears it when its time is up.

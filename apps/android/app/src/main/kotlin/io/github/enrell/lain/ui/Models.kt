@@ -47,6 +47,12 @@ data class PlayerState(
     val qualities: List<QualityInfo> = emptyList(),
     /** The server first chose to send the file itself: "Original" goes back to it. */
     val directFirst: Boolean = false,
+    /**
+     * Why the server did not render the effect it was asked to (no effect
+     * renderer, an HDR source, ...); non-empty, this device renders it for
+     * the rest of the play and no session is asked to carry it again.
+     */
+    val serverEffectDropped: String = "",
 )
 
 /** A seek this close to the range a session holds is still a player seek. */
@@ -82,7 +88,8 @@ class PlayerModel(
     /** Effect id when the server should render it into a transcode; empty renders on this device. */
     private val serverVideoEffect: () -> String = { "" },
 ) {
-    private fun renderedEffect(): String = serverVideoEffect().takeIf { it.isNotEmpty() && it != "off" } ?: ""
+    private fun renderedEffect(): String =
+        if (_state.value.serverEffectDropped.isNotEmpty()) "" else serverVideoEffect().takeIf { it.isNotEmpty() && it != "off" } ?: ""
 
     /** The decode claim; narrowed when a decoder fails on something it claimed. */
     private var claim = failedBefore.fold(caps) { c, family -> withoutFamily(c, family) }
@@ -107,9 +114,26 @@ class PlayerModel(
                     val wanted = renderedEffect()
                     runCatching { core.playTranscoded(itemId, first.startSec, quality, null, audio, wanted) }
                         .getOrNull()?.let {
-                            if (first.kind == SourceKind.HLS && first.session.isNotEmpty()) runCatching { core.stopTranscode(itemId, first.session) }
-                            _state.update { s -> s.copy(quality = quality) }
-                            it.copy(durationSec = it.durationSec ?: first.durationSec, subtitles = first.subtitles, audio = first.audio)
+                            if (it.effectDropped.isNotEmpty()) _state.update { s -> s.copy(serverEffectDropped = it.effectDropped) }
+                            if (it.effectDropped.isNotEmpty() && quality.isEmpty() && !retune) {
+                                // The server cannot render the effect: the session was only for it, so the
+                                // first delivery plays (the file itself, when the device can) and this device
+                                // renders the effect instead.
+                                runCatching { core.stopTranscode(itemId, it.session) }
+                                first
+                            } else {
+                                if (first.kind == SourceKind.HLS && first.session.isNotEmpty()) runCatching { core.stopTranscode(itemId, first.session) }
+                                _state.update { s -> s.copy(quality = quality) }
+                                it.copy(
+                                    durationSec = it.durationSec ?: first.durationSec,
+                                    // The session's own subtitles: shifted to where it begins. The first
+                                    // delivery's count from its own start (the file's, for a direct play)
+                                    // and ran as late as the resume point on this one; they stand in only
+                                    // when the core found none and they count from the same second.
+                                    subtitles = it.subtitles.ifEmpty { if (first.offsetSec == it.offsetSec) first.subtitles else emptyList() },
+                                    audio = first.audio,
+                                )
+                            }
                         } ?: run {
                         // The enhanced session never started: the plain delivery
                         // plays, but the note says the effect is missing and why,
@@ -210,8 +234,12 @@ class PlayerModel(
                 _state.update {
                     it.copy(
                         loading = false,
+                        serverEffectDropped = src.effectDropped.ifEmpty { it.serverEffectDropped },
                         source = src.copy(
                             durationSec = src.durationSec ?: previous?.durationSec,
+                            // The file's audio list, when the core could not read it again (it
+                            // asks the plan; a burn-in or an unreachable plan answers none).
+                            audio = src.audio.ifEmpty { previous?.audio.orEmpty() },
                         ),
                     )
                 }

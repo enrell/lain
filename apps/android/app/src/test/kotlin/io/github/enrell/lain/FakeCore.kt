@@ -21,6 +21,7 @@ import io.github.enrell.lain.core.ProgressInfo
 import io.github.enrell.lain.core.SaveOutcome
 import io.github.enrell.lain.core.SessionInfo
 import io.github.enrell.lain.core.SourceKind
+import io.github.enrell.lain.core.SubtitleTrack
 import io.github.enrell.lain.core.UserInfo
 import kotlinx.coroutines.channels.Channel
 
@@ -178,10 +179,16 @@ class FakeCore : LainCoreInterface {
     override suspend fun frame(itemId: String, atSec: Double, width: UInt): ByteArray = ByteArray(0)
     data class Transcode(val startSec: Double, val quality: String, val burnStream: Long?, val audioStream: Long? = null, val videoEffect: String = "")
     var transcodes = mutableListOf<Transcode>()
+    /** Set: the server cannot render video effects, and says this as the reason. */
+    var effectsUnavailable: String? = null
+    /** Set: a session's subtitles, as the core shifts them to the session's start. */
+    var sessionSubtitles: ((Double) -> List<SubtitleTrack>)? = null
     override suspend fun playTranscoded(itemId: String, startSec: Double, quality: String, burnStream: Long?, audioStream: Long?, videoEffect: String): PlaySource {
         transcodes += Transcode(startSec, quality, burnStream, audioStream, videoEffect)
+        val dropped = if (videoEffect.isNotEmpty()) effectsUnavailable.orEmpty() else ""
         // As the core answers: the session's own audio stream, not the file's list.
-        return burned ?: PlaySource(SourceKind.HLS, "http://s/hls?session=t${transcodes.size}", "transcode", startSec, startSec, null, emptyList(), "sess-t${transcodes.size}", emptyList(), audioStream)
+        val subs = sessionSubtitles?.invoke(startSec).orEmpty()
+        return burned ?: PlaySource(SourceKind.HLS, "http://s/hls?session=t${transcodes.size}", "transcode", startSec, startSec, null, subs, "sess-t${transcodes.size}", emptyList(), audioStream, dropped)
     }
     override suspend fun playQualities(): List<io.github.enrell.lain.core.QualityInfo> = listOf(io.github.enrell.lain.core.QualityInfo("720p", 720, 4000))
     override suspend fun storyboard(itemId: String): io.github.enrell.lain.core.StoryboardSheet = throw LainException.NotFound("")

@@ -265,7 +265,9 @@ private fun Root(graph: AppGraph, vm: AppViewModel, themeId: String, onTheme: (S
                 if (e.type != KeyEventType.KeyDown || state.phase != Phase.Main) return@onPreviewKeyEvent false
                 val typing = state.screen == Screen.Search
                 when {
-                    e.key == Key.Escape -> vm.back()
+                    // Through the back dispatcher, so what is open on top (the player's
+                    // settings, a sheet) closes first, as the web player's Escape does.
+                    e.key == Key.Escape -> activity?.onBackPressedDispatcher?.takeIf { it.hasEnabledCallbacks() }?.let { it.onBackPressed(); true } ?: vm.back()
                     e.isCtrlPressed && e.key in DIGITS -> {
                         state.destinations.getOrNull(DIGITS.indexOf(e.key))?.let { vm.go(it.screen) }
                         true

@@ -6,7 +6,7 @@ use std::path::Path;
 use lain_probe::RawReport;
 
 use crate::settings as st;
-use crate::transcode::policy::{EncodePlan, join_notes};
+use crate::transcode::policy::{EncodePlan, KEYFRAME_SEEK_PAST_SEC, join_notes};
 
 /// Replaced with the escaped pre-extracted subtitle file.
 pub const SUBTITLE_PLACEHOLDER: &str = "__SUBTITLE_FILE__";
@@ -146,8 +146,17 @@ impl EncodePlan {
             ]);
         }
         a.extend(self.hwaccel_input_args());
-        if self.spec.start_sec > 0.0 {
-            a.extend([s("-ss"), format!("{:.3}", self.spec.start_sec)]);
+        // A session moved to a keyframe seeks a little past it: ffmpeg
+        // pulls an input seek back by 3/23 s when the video has B-frames
+        // (`ffmpeg_demux.c`, the dts heuristic), so `-ss` on the keyframe
+        // itself landed on the one before (31.250 began at 20.833). The
+        // copy still begins at the keyframe, the session's zero.
+        let seek = match self.moved_start {
+            Some(k) => k + KEYFRAME_SEEK_PAST_SEC,
+            None => self.spec.start_sec,
+        };
+        if seek > 0.0 {
+            a.extend([s("-ss"), format!("{seek:.3}")]);
         }
         a.extend([s("-i"), self.spec.path.clone()]);
         let sub = escape_filter_path(&subtitle_file.to_string_lossy());
@@ -456,6 +465,38 @@ mod tests {
             audio_bitrate_kbps: 160,
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn a_copy_moved_to_a_keyframe_seeks_just_past_it() {
+        let mut p = plan();
+        p.copy_video = true;
+        p.spec.start_sec = 38.0;
+        p.start_at_keyframe(31.25);
+        assert_eq!((p.spec.start_sec, p.moved_start), (31.25, Some(31.25)));
+        // Past ffmpeg's 3/23 s pull-back, so the seek lands on this keyframe.
+        let a = p.ffmpeg_args(Path::new("/c/o"), Path::new("/c/s.ass"), false).join(" ");
+        assert!(a.contains("-ss 31.450 -i /m/a.mkv"), "{a}");
+        // A keyframe at the very start still seeks (and lands on it).
+        let mut top = plan();
+        top.copy_video = true;
+        top.spec.start_sec = 5.0;
+        top.start_at_keyframe(0.0);
+        assert!(top.ffmpeg_args(Path::new("/c/o"), Path::new("/c/s.ass"), false).join(" ").contains("-ss 0.200 -i"));
+        // Not moved: the asked start, as before.
+        let mut asked = plan();
+        asked.spec.start_sec = 38.0;
+        assert!(asked.ffmpeg_args(Path::new("/c/o"), Path::new("/c/s.ass"), false).join(" ").contains("-ss 38.000 -i"));
+        // Only a copy moves, and only back.
+        let mut enc = plan();
+        enc.spec.start_sec = 38.0;
+        enc.start_at_keyframe(31.25);
+        assert_eq!((enc.spec.start_sec, enc.moved_start), (38.0, None));
+        let mut later = plan();
+        later.copy_video = true;
+        later.spec.start_sec = 38.0;
+        later.start_at_keyframe(40.0);
+        assert_eq!(later.moved_start, None);
     }
 
     #[test]

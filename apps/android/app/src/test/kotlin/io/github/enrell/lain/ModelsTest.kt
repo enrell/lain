@@ -215,6 +215,54 @@ class ModelsTest {
     }
 
     @Test
+    fun aServerEffectRidesInTheSession() = runTest(main) {
+        val core = FakeCore()
+        val m = PlayerModel(core, "e1", emptyList(), this, serverVideoEffect = { "anime4k-a" })
+        m.load()
+        advanceUntilIdle()
+        assertEquals("anime4k-a", core.transcodes.single().videoEffect)
+        assertEquals(SourceKind.HLS, m.state.value.source!!.kind)
+        assertEquals("", m.state.value.serverEffectDropped)
+    }
+
+    @Test
+    fun aSessionThatTakesOverAtTheResumePointKeepsItsOwnSubtitles() = runTest(main) {
+        val core = FakeCore()
+        core.progress["e1"] = progress("e1", 600.0)
+        // The file plays directly first: its subtitles count from the file's start.
+        val fromTop = SubtitleTrack("http://s/sub?stream=2", "eng", "eng", "embedded", false, false, 2)
+        core.source = core.source.copy(subtitles = listOf(fromTop))
+        core.sessionSubtitles = { start -> listOf(fromTop.copy(url = "http://s/sub?stream=2&start_sec=$start")) }
+        val m = PlayerModel(core, "e1", emptyList(), this, serverVideoEffect = { "anime4k-a" })
+        m.load()
+        advanceUntilIdle()
+        // The effect session begins at the resume point: the cues must count from there too,
+        // or they show 600 s late.
+        val src = m.state.value.source!!
+        assertEquals(SourceKind.HLS, src.kind)
+        assertEquals(listOf("http://s/sub?stream=2&start_sec=600.0"), src.subtitles.map { it.url })
+    }
+
+    @Test
+    fun aServerThatCannotRenderTheEffectLeavesItToTheDevice() = runTest(main) {
+        val core = FakeCore().apply { effectsUnavailable = "video effects are unavailable on this server" }
+        val m = PlayerModel(core, "e1", emptyList(), this, serverVideoEffect = { "anime4k-a" })
+        m.load()
+        advanceUntilIdle()
+        val s = m.state.value
+        // The session was only for the effect: the file plays itself, the reason is kept for the
+        // screen (which then renders the effect on the device), and the session is let go.
+        assertEquals(SourceKind.DIRECT, s.source!!.kind)
+        assertEquals("video effects are unavailable on this server", s.serverEffectDropped)
+        assertEquals(listOf("sess-t1"), core.stopped)
+        // Later sessions (a quality pick) no longer ask the server for it.
+        m.rebuild(120.0, quality = "720p")
+        advanceUntilIdle()
+        assertEquals("", core.transcodes.last().videoEffect)
+        assertEquals("video effects are unavailable on this server", m.state.value.serverEffectDropped)
+    }
+
+    @Test
     fun offlineSavesAreQueuedAndShown() = runTest(main) {
         val core = FakeCore().apply { offline = true }
         val m = PlayerModel(core, "e1", emptyList(), this)
