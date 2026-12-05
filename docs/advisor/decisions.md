@@ -328,3 +328,15 @@ synopsis and existing canonical visual tags, posters and covers are
 kept. The import overlay's item id joins paths the way the scan walks
 them, or the overlay and the scan disagree on Windows and the
 enrichment reads as missing.
+
+## D-319 — effects render on the server by default
+
+2026-12-05 (owner, "most devices can't run Anime4K locally, make the
+server the default"). D-317's choice stays, but its default flips: a
+viewer who never picked renders on the server, on Android (the
+`video_effect_renderer` preference) and on the web (`renderOn` absent
+now means `server`, and a choice of this device is stored explicitly).
+A server that cannot render one (no effect renderer, an HDR source)
+still answers with the plain session and the reason, and the player
+then renders on the device for that play, saying why (0.4.1).
+

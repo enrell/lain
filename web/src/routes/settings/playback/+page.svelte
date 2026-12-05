@@ -273,7 +273,7 @@
 		     narrower than every other one on the page. -->
 		<Segmented
 			label={t('settings.playbackPage.renderOnLabel')}
-			value={policy.renderOn ?? 'client'}
+			value={policy.renderOn ?? 'server'}
 			options={[
 				{ value: 'client', label: t('settings.playbackPage.thisDevice') },
 				{ value: 'server', label: t('settings.playbackPage.server') }
