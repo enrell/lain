@@ -24,8 +24,8 @@ use lain_api::{
     IntegrationsUpdate, IntegrationsView, Library, LibraryDeleted, LibraryOrder, LibraryPatch, LocalPlayers,
     LoginReply, Mascots, ModulesView, NewLibrary, Palette, PinState, PlayLocalReply, PlayLocalRequest, PlaybackOptions,
     PlaybackPlan, PluginsView, PreferencesPatch, ProfilePatch, Progress, ProgressUpdate, RootsView, ScanStatus,
-    SetupStatus, Sidecar, Sidecars, StatusReply, SwapReply, SwapRequest, TranscodeSelection, TranscodeSettings,
-    TranscodeSettingsView, TranscodeStatus, User, UserDeleted, UserPatch, WithdrawReply,
+    SetupStatus, Sidecar, Sidecars, StatusReply, SwapReply, SwapRequest, TagRequest, TagStatus, TranscodeSelection,
+    TranscodeSettings, TranscodeSettingsView, TranscodeStatus, User, UserDeleted, UserPatch, WithdrawReply,
 };
 
 use crate::error::ClientError;
@@ -524,6 +524,35 @@ impl Client {
     /// The last or running scan.
     pub async fn scan_status(&self) -> Result<ScanStatus, ClientError> {
         self.call(Method::GET, "/api/library/scan", Body::None).await
+    }
+
+    /// Starts a metadata pass over the catalog (manager): items without an
+    /// overlay, or with `retry` also the ones skipped before. True when it
+    /// waits behind a pass already running; [`ScanStatus::enrich`] follows it.
+    pub async fn start_enrich(&self, retry: bool) -> Result<bool, ClientError> {
+        let reply: serde_json::Value =
+            self.call(Method::POST, "/api/library/enrich", json_body(&json!({"retry": retry}))).await?;
+        Ok(reply.get("queued").and_then(serde_json::Value::as_bool).unwrap_or(false))
+    }
+
+    /// The visual tagging pass (D-318): its state and counts, and whether a
+    /// tagger is available at all (any account may read it).
+    pub async fn tag_status(&self) -> Result<TagStatus, ClientError> {
+        self.call(Method::GET, "/api/library/tag", Body::None).await
+    }
+
+    /// Starts a visual tagging pass over the libraries with a tagger (admin),
+    /// or one library; `force` re-tags items already stamped. True when it
+    /// waits behind a pass already running. No tagger bound is a 503.
+    pub async fn start_tag(&self, req: TagRequest) -> Result<bool, ClientError> {
+        let reply: serde_json::Value = self.call(Method::POST, "/api/library/tag", json_body(&req)).await?;
+        Ok(reply.get("queued").and_then(serde_json::Value::as_bool).unwrap_or(false))
+    }
+
+    /// Stops the running tagging pass after its chunk, drops a queued one and
+    /// unloads the model (admin).
+    pub async fn stop_tag(&self) -> Result<TagStatus, ClientError> {
+        self.call(Method::DELETE, "/api/library/tag", Body::None).await
     }
 
     /// Server directories for the library folder picker (admin); an

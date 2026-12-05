@@ -37,6 +37,8 @@ sealed interface Screen {
     data object Search : Screen
     data object Downloads : Screen
     data object Settings : Screen
+    /** The server's administration (admins and managers). */
+    data object Admin : Screen
     /** A library's page; [FAVORITES] in place of a library's id is the page of the titles kept as favourites. */
     data class LibraryDetail(val id: String) : Screen
     data class TitleDetail(val key: String) : Screen

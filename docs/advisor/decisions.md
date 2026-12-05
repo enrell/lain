@@ -340,3 +340,16 @@ A server that cannot render one (no effect renderer, an HDR source)
 still answers with the plain session and the reason, and the player
 then renders on the device for that play, saying why (0.4.1).
 
+## D-320 — the Android admin dashboard mirrors the web's admin pages
+
+2026-12-05 (owner, "implement the admin dashboard on Android"). One
+"Server" screen, reached from Settings, with the web's admin pages in
+one column: the scan and its metadata pass, visual tagging (D-318), each
+library's tagger, the transcode sessions running for anyone (with
+Stop) and the accounts (role, active). It runs the same routes and
+gates: a manager sees the scan and the metadata pass only (D-296), and
+an account's own row cannot be changed from it. It polls as the web
+does (1.5 s while something runs, else 10 s) rather than adding event
+types. Libraries' folders, users' passwords and library access, the
+transcoding policy, plugins, integrations and acquisition stay on the
+web for now.

@@ -40,6 +40,14 @@ apps/android/
   device budget (Settings: budget, free-space floor, automatic eviction of
   watched copies); copies play and read without the server, and offline
   progress syncs when the event stream reconnects.
+- **Effects** (D-317, D-319): Anime4K renders on the server by default
+  (most phones cannot run it), or on the device's GPU (Media3 shaders);
+  a server that cannot render it leaves it to the device for that play.
+- **Server administration** (D-320, admins and managers): Settings → Server
+  opens the dashboard: the scan and its metadata pass, visual tagging, each
+  library's tagger, the running sessions and the accounts. Keys: `R`
+  refresh, `S` scan, `M` metadata (`Shift+M` retries skipped), `T` starts or
+  stops tagging.
 - **Themes** (`lain.ui.theme@1`, D-249): the desktop's two shipped themes,
   parsed by the Rust core; editable copies live in the app's
   `files/themes/<id>/theme.json`.

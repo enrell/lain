@@ -18,6 +18,7 @@
 
 uniffi::setup_scaffolding!();
 
+mod admin;
 pub mod book;
 mod cache;
 mod core;
@@ -28,6 +29,7 @@ mod task;
 pub mod theme;
 pub mod types;
 
+pub use crate::admin::{AdminLibrary, AdminUser, EnrichInfo, ScanInfo, TagInfo, TranscodeSessionInfo};
 pub use crate::book::{book_anchor_fraction_in, book_paged_css, book_position_of, book_progress_at, prepare_chapter};
 pub use crate::core::LainCore;
 pub use error::LainError;
