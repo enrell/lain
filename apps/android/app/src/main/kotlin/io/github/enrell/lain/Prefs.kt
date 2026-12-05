@@ -42,9 +42,13 @@ class Prefs(private val sp: SharedPreferences) {
         get() = sp.getString("video_effect", "off") ?: "off"
         set(v) = sp.edit().putString("video_effect", v).apply()
 
-    /** Where Anime4K runs: `device` (Media3/OpenGL) or `server` (the RTX/GPU in the transcode). */
+    /**
+     * Where Anime4K runs: `server` (the GPU in the transcode), the default since
+     * most phones cannot run it, or `device` (Media3/OpenGL). A server that cannot
+     * render it leaves it to the device for that play (PlayerModel).
+     */
     var videoEffectRenderer: String
-        get() = sp.getString("video_effect_renderer", "device") ?: "device"
+        get() = sp.getString("video_effect_renderer", "server") ?: "server"
         set(v) = sp.edit().putString("video_effect_renderer", v).apply()
 
     /** How far a skip goes, in seconds; 0 leaves it to the title's length. */

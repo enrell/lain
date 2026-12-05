@@ -71,6 +71,7 @@ import io.github.enrell.lain.ui.screens.PlayerScreen
 import io.github.enrell.lain.ui.screens.trackPrefsOf
 import io.github.enrell.lain.ui.screens.ReaderScreen
 import io.github.enrell.lain.ui.screens.SearchScreen
+import io.github.enrell.lain.ui.screens.AdminScreen
 import io.github.enrell.lain.ui.screens.SettingsScreen
 import io.github.enrell.lain.ui.screens.TitleScreen
 import io.github.enrell.lain.ui.screens.episodeLabel
@@ -336,6 +337,7 @@ private fun Root(graph: AppGraph, vm: AppViewModel, themeId: String, onTheme: (S
                             Screen.Search -> SearchScreen(state, vm)
                             Screen.Downloads -> DownloadsScreen(graph, vm)
                             Screen.Settings -> SettingsScreen(graph, state, vm, themeId, onTheme)
+                            Screen.Admin -> AdminScreen(graph.core, admin = state.user?.role == "admin", selfId = state.user?.id ?: "")
                             is Screen.LibraryDetail -> LibraryDetailScreen(state, vm, screen.id)
                             is Screen.TitleDetail -> TitleScreen(state, vm, screen.key, download)
                             else -> Unit

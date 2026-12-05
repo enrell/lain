@@ -23,6 +23,12 @@ import io.github.enrell.lain.core.SessionInfo
 import io.github.enrell.lain.core.SourceKind
 import io.github.enrell.lain.core.SubtitleTrack
 import io.github.enrell.lain.core.UserInfo
+import io.github.enrell.lain.core.AdminLibrary
+import io.github.enrell.lain.core.AdminUser
+import io.github.enrell.lain.core.EnrichInfo
+import io.github.enrell.lain.core.ScanInfo
+import io.github.enrell.lain.core.TagInfo
+import io.github.enrell.lain.core.TranscodeSessionInfo
 import kotlinx.coroutines.channels.Channel
 
 fun item(id: String, title: String, ep: Long = 0, kind: String = "episode", lib: String = "lib-1", updated: Long = 0, missing: Boolean = false) =
@@ -228,4 +234,53 @@ class FakeCore : LainCoreInterface {
     }
 
     private fun copy(id: String, state: CopyState) = OfflineCopy(id, "t", "episode", 0, 1, 100, 0, state, "", "", false)
+
+    // ---- the admin dashboard: a server with one library, two accounts, no session ----
+
+    /** What the dashboard asked for, in order ("scan", "enrich:true", "tag:false", "stop-tag", ...). */
+    val adminCalls = mutableListOf<String>()
+    /** Admin calls refused as an ordinary account's would be. */
+    var adminForbidden = false
+    var scanInfo = ScanInfo("done", "", null, false, 1_800_000_000, 1_800_000_060, "", 40, 2, 1, 0, 0, 0, EnrichInfo("done", 42, 42, 40, 2, 1_800_000_100, ""))
+    var tagInfo = TagInfo("idle", true, false, 0, 0, 0, 0, 0, "", "", "", 0, "")
+    var adminLibs = mutableListOf(AdminLibrary("lib-1", "Anime", "anime", "/m/anime", "off", false, "everyone", false))
+    var adminSessionList = mutableListOf<TranscodeSessionInfo>()
+    var adminUserList = mutableListOf(AdminUser("user-admin", "admin", "admin", false, 1_800_000_000), AdminUser("user-bob", "bob", "user", false, 1_800_000_000))
+    /** Set: what the next start answers for queued. */
+    var queueNext = false
+    /** How many times the dashboard read the scan (its polling). */
+    var scanReads = 0
+
+    private fun gate() { if (adminForbidden) throw LainException.Forbidden("admin required") }
+    override suspend fun serverVersion(): String = "0.0.0-test"
+    override suspend fun adminScan(): ScanInfo { scanReads++; return scanInfo }
+    override suspend fun adminStartScan() { gate(); adminCalls += "scan"; scanInfo = scanInfo.copy(state = "running", phase = "identify") }
+    override suspend fun adminStartEnrich(retry: Boolean): Boolean { gate(); adminCalls += "enrich:$retry"; return queueNext }
+    override suspend fun adminTagging(): TagInfo { gate(); return tagInfo }
+    override suspend fun adminStartTagging(force: Boolean): Boolean {
+        gate(); adminCalls += "tag:$force"; tagInfo = tagInfo.copy(state = "running", total = 10); return queueNext
+    }
+    override suspend fun adminStopTagging(): TagInfo { gate(); adminCalls += "stop-tag"; tagInfo = tagInfo.copy(state = "stopping"); return tagInfo }
+    override suspend fun adminLibraries(): List<AdminLibrary> { gate(); return adminLibs.toList() }
+    override suspend fun adminSetTagger(libraryId: String, tagger: String): AdminLibrary {
+        gate(); adminCalls += "tagger:$libraryId:$tagger"
+        val i = adminLibs.indexOfFirst { it.id == libraryId }
+        adminLibs[i] = adminLibs[i].copy(tagger = tagger)
+        return adminLibs[i]
+    }
+    override suspend fun adminSessions(): List<TranscodeSessionInfo> { gate(); return adminSessionList.toList() }
+    override suspend fun adminStopSession(session: String) { gate(); adminCalls += "stop:$session"; adminSessionList.removeAll { it.session == session } }
+    override suspend fun adminUsers(): List<AdminUser> { gate(); return adminUserList.toList() }
+    override suspend fun adminSetUserDisabled(userId: String, disabled: Boolean): AdminUser {
+        gate(); adminCalls += "disabled:$userId:$disabled"
+        val i = adminUserList.indexOfFirst { it.id == userId }
+        adminUserList[i] = adminUserList[i].copy(disabled = disabled)
+        return adminUserList[i]
+    }
+    override suspend fun adminSetUserRole(userId: String, role: String): AdminUser {
+        gate(); adminCalls += "role:$userId:$role"
+        val i = adminUserList.indexOfFirst { it.id == userId }
+        adminUserList[i] = adminUserList[i].copy(role = role)
+        return adminUserList[i]
+    }
 }

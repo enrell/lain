@@ -328,3 +328,28 @@ synopsis and existing canonical visual tags, posters and covers are
 kept. The import overlay's item id joins paths the way the scan walks
 them, or the overlay and the scan disagree on Windows and the
 enrichment reads as missing.
+
+## D-319 — effects render on the server by default
+
+2026-12-05 (owner, "most devices can't run Anime4K locally, make the
+server the default"). D-317's choice stays, but its default flips: a
+viewer who never picked renders on the server, on Android (the
+`video_effect_renderer` preference) and on the web (`renderOn` absent
+now means `server`, and a choice of this device is stored explicitly).
+A server that cannot render one (no effect renderer, an HDR source)
+still answers with the plain session and the reason, and the player
+then renders on the device for that play, saying why (0.4.1).
+
+## D-320 — the Android admin dashboard mirrors the web's admin pages
+
+2026-12-05 (owner, "implement the admin dashboard on Android"). One
+"Server" screen, reached from Settings, with the web's admin pages in
+one column: the scan and its metadata pass, visual tagging (D-318), each
+library's tagger, the transcode sessions running for anyone (with
+Stop) and the accounts (role, active). It runs the same routes and
+gates: a manager sees the scan and the metadata pass only (D-296), and
+an account's own row cannot be changed from it. It polls as the web
+does (1.5 s while something runs, else 10 s) rather than adding event
+types. Libraries' folders, users' passwords and library access, the
+transcoding policy, plugins, integrations and acquisition stay on the
+web for now.

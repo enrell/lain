@@ -473,7 +473,7 @@ const en = {
 			defaultEffectHint: 'Anime4K through WebGPU or WebGL2. The player can change it for a session.',
 			renderOn: 'Render on',
 			renderOnLabel: 'Where video effects are rendered',
-			renderOnHint: 'The server renders the effect into the stream for a device whose GPU cannot; that needs a GPU on the server.',
+			renderOnHint: 'The server renders the effect into the stream by default, since most devices cannot run it; that needs a GPU on the server. This device renders it when the server cannot.',
 			thisDevice: 'This device',
 			server: 'Server',
 			overrides: 'Overrides',

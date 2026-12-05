@@ -1419,3 +1419,39 @@ async fn https_with_a_trusted_root() {
     let plain = client(&format!("https://localhost:{}", server.addr.port()));
     assert!(matches!(plain.health().await.unwrap_err(), ClientError::Tls { .. }));
 }
+
+/// The calls an admin dashboard runs the server with: the metadata pass
+/// and visual tagging (D-318), gated as the web's admin pages are.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn metadata_pass_and_visual_tagging() {
+    let root = temp("tagging");
+    let server = Server::start(&root.join("data")).await;
+    let (admin, bob) = admin_and_bob(&server.url).await;
+
+    // Anyone may read the tagging pass; without a tagger bound it says so.
+    let st = bob.tag_status().await.unwrap();
+    assert_eq!((st.state.as_str(), st.available), ("idle", false));
+    // Starting or stopping one is the admin's.
+    let tag = lain_client::types::TagRequest::default();
+    assert!(matches!(bob.start_tag(tag.clone()).await.unwrap_err(), ClientError::Forbidden { .. }));
+    assert!(matches!(bob.stop_tag().await.unwrap_err(), ClientError::Forbidden { .. }));
+    // No tagger provider: the server answers 503, not a pass that never runs.
+    assert!(matches!(admin.start_tag(tag).await.unwrap_err(), ClientError::Api { status: 503, .. }));
+    let stopped = admin.stop_tag().await.unwrap();
+    assert!(matches!(stopped.state.as_str(), "idle" | "stopped"), "{stopped:?}");
+
+    // The metadata pass: a manager's or admin's, not an ordinary account's.
+    assert!(matches!(bob.start_enrich(false).await.unwrap_err(), ClientError::Forbidden { .. }));
+    assert!(!admin.start_enrich(false).await.unwrap());
+    let mut seen = None;
+    for _ in 0..200 {
+        let e = admin.scan_status().await.unwrap().enrich;
+        if e.as_ref().is_some_and(|e| e.state != "running") {
+            seen = e;
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    let e = seen.expect("the metadata pass ends");
+    assert_eq!((e.state.as_str(), e.total), ("done", 0), "{e:?}");
+}

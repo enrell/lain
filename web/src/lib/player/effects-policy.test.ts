@@ -49,7 +49,9 @@ describe('server rendering', () => {
 		expect(validateEffectsPolicy({ default: 'off', rules: [], renderOn: 'server' })).toEqual({
 			default: 'off', rules: [], renderOn: 'server'
 		});
-		expect(validateEffectsPolicy({ default: 'off', rules: [], renderOn: 'client' })).toEqual({ default: 'off', rules: [] });
+		// A choice of this device is kept: absent means the server, the default.
+		expect(validateEffectsPolicy({ default: 'off', rules: [], renderOn: 'client' })).toEqual({ default: 'off', rules: [], renderOn: 'client' });
+		expect(validateEffectsPolicy({ default: 'off', rules: [] })).toEqual({ default: 'off', rules: [] });
 		expect(validateEffectsPolicy({ default: 'off', rules: [], renderOn: 'cloud' })).toBeNull();
 	});
 

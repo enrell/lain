@@ -422,6 +422,12 @@ pub fn profile_key(s: &TranscodeSettings, req: &V3Request) -> String {
     if !req.video_effect.is_empty() {
         fields.push(format!("fx:{}", req.video_effect));
     }
+    // fMP4 segments without an edit list (0.5.0): a session cached before
+    // played its audio out of sync in Media3 and MSE, so it must not be
+    // served again; this makes its key another one.
+    if fields[1] == DELIVERY_HLS && s.hls_segment_container != HLS_TS {
+        fields.push("fmp4:noelst".into());
+    }
     let h = Sha256::digest(fields.join("|").as_bytes());
     format!("web-mp4-v3-{}", hex(&h[..6]))
 }

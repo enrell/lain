@@ -337,6 +337,14 @@ fun SettingsScreen(graph: AppGraph, state: AppState, vm: AppViewModel, themeId: 
                 Toggle(policy.evictWatched, { on -> policy = policy.copy(evictWatched = on); graph.savePolicy(policy) }, stringResource(R.string.settings_evict))
             }
         }
+        // The server's own settings, for those who run it (the web's SERVER rail).
+        if (state.user?.role == "admin" || state.user?.role == "manager") {
+            SettingsGroup(stringResource(R.string.admin_title)) {
+                SettingRow(stringResource(R.string.settings_admin), stringResource(R.string.settings_admin_hint)) {
+                    WButton(stringResource(R.string.admin_open), { vm.go(Screen.Admin) }, kind = Btn.Secondary)
+                }
+            }
+        }
         SettingsGroup(stringResource(R.string.settings_account)) {
             // A row only when something waits: with nothing to do it is a note under the group, not a setting.
             if (queued.toInt() > 0) SettingRow(stringResource(R.string.settings_sync), pluralStringResource(R.plurals.settings_sync_waiting, queued.toInt(), queued.toInt())) {

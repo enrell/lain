@@ -609,3 +609,76 @@ async fn events_push_queued_progress_on_connect() {
     drop(server);
     std::fs::remove_dir_all(root).ok();
 }
+
+/// The admin dashboard's calls through the bindings: the server, the scan
+/// and its metadata pass, visual tagging, the libraries' taggers, the
+/// running sessions and the accounts; and an ordinary account refused.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_admin_dashboard_runs_the_server() {
+    let root = temp("ffi-admin");
+    let server = watch_server(&root).await;
+    let (admin, _bob) = admin_and_bob(&server.url).await;
+    admin
+        .create_library(NewLibrary {
+            name: "Anime".into(),
+            path: root.join("media").to_string_lossy().into(),
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    let core = core(&root);
+    core.set_server(server.url.clone()).unwrap();
+    core.login("admin".into(), pw(0)).await.unwrap();
+
+    assert_eq!(core.server_version().await.unwrap(), lain_server::VERSION);
+    core.admin_start_scan().await.unwrap();
+    let mut scan = core.admin_scan().await.unwrap();
+    for _ in 0..200 {
+        if scan.state == "done" && scan.enrich.as_ref().is_none_or(|e| e.state != "running") {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(25)).await;
+        scan = core.admin_scan().await.unwrap();
+    }
+    assert_eq!(scan.state, "done", "{scan:?}");
+    assert!(scan.fraction.is_none(), "a finished scan has no progress");
+    assert!(!core.admin_start_enrich(true).await.unwrap());
+
+    // Tagging: nothing bound, so it says it cannot and refuses to start.
+    let tag = core.admin_tagging().await.unwrap();
+    assert!(!tag.available && tag.state == "idle", "{tag:?}");
+    assert!(matches!(core.admin_start_tagging(false).await.unwrap_err(), LainError::Api { status: 503, .. }));
+
+    // A library's tagger, set and read back.
+    let lib = core.admin_libraries().await.unwrap().into_iter().find(|l| l.name == "Anime").unwrap();
+    assert_eq!(lib.tagger, "off");
+    assert_eq!(core.admin_set_tagger(lib.id.clone(), "joytag".into()).await.unwrap().tagger, "joytag");
+    assert!(matches!(
+        core.admin_set_tagger(lib.id.clone(), "nope".into()).await.unwrap_err(),
+        LainError::Api { status: 400, .. }
+    ));
+
+    // No session runs; a host without ffmpeg (CI's Android job) has no transcoder at all and says so.
+    match core.admin_sessions().await {
+        Ok(sessions) => assert!(sessions.is_empty(), "{sessions:?}"),
+        Err(LainError::Api { status: 503, .. }) => {}
+        Err(e) => panic!("sessions: {e:?}"),
+    }
+
+    // Accounts: bob's off, back on, then a manager.
+    let bob = core.admin_users().await.unwrap().into_iter().find(|u| u.username == "bob").unwrap();
+    assert!(core.admin_set_user_disabled(bob.id.clone(), true).await.unwrap().disabled);
+    assert!(!core.admin_set_user_disabled(bob.id.clone(), false).await.unwrap().disabled);
+    assert_eq!(core.admin_set_user_role(bob.id.clone(), "manager".into()).await.unwrap().role, "manager");
+
+    // An ordinary account reads the scan but runs nothing else.
+    let user = LainCore::new(root.join("app2").to_string_lossy().into(), root.join("copies2").to_string_lossy().into())
+        .unwrap();
+    user.set_server(server.url.clone()).unwrap();
+    core.admin_set_user_role(bob.id.clone(), "user".into()).await.unwrap();
+    user.login("bob".into(), pw(2)).await.unwrap();
+    user.admin_scan().await.unwrap();
+    assert!(matches!(user.admin_users().await.unwrap_err(), LainError::Forbidden { .. }));
+    assert!(matches!(user.admin_start_scan().await.unwrap_err(), LainError::Forbidden { .. }));
+    assert!(matches!(user.admin_sessions().await.unwrap_err(), LainError::Forbidden { .. }));
+}

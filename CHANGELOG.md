@@ -3,6 +3,32 @@
 All notable changes to the Lain media server are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [0.5.0] - 2026-12-05
+
+### Added
+- **Admin dashboard on Android** (D-320): Settings → Server administration,
+  for admins and managers — the scan and its metadata pass with live
+  progress, visual tagging (start, resume, re-tag, stop; offline tagger
+  said as such), each library's tagger, the transcode sessions running for
+  any account with Stop, and the accounts (role, active). A manager sees
+  the scan and the metadata pass, as the server allows. Keys: `R`, `S`,
+  `M`, `T`.
+
+### Changed
+- **Video effects render on the server by default** (D-319), on Android
+  and on the web: most devices cannot run Anime4K. A device choice is kept;
+  a server that cannot render falls back to the device for that play.
+
+### Fixed
+- **Audio out of sync in server sessions**: a session that copies the video
+  and re-encodes the audio (common for anime: FLAC/Opus to AAC), or starts
+  mid-file, wrote the audio's start gap only as an MP4 edit list, which
+  Media3 and browsers' MSE ignore — the audio played early by the gap
+  (274 ms measured from a 37 s start, seconds before 0.4.1's keyframe
+  starts). HLS fMP4 segments are written without edit lists, so the gap is
+  in the timestamps every player reads; sessions cached in the old format
+  are not served again.
+
 ## [0.4.1] - 2026-12-05
 
 ### Changed

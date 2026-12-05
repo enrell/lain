@@ -111,11 +111,12 @@
 	let selectedEffect = $state<EffectPreset>('off');
 	let effectError = $state<string | null>(null);
 	let effectManual = false;
-	// Effects run on this device's GPU unless the viewer asked the server
-	// to render them into the session (D-274). serverEffect is the preset
-	// the server renders: '' while the device does, or when the server
-	// does not offer that preset.
-	let renderOn = $state<EffectRenderer>('client');
+	// Effects render on the server by default (most devices cannot run
+	// Anime4K); the viewer can ask for this device's GPU instead (D-274).
+	// serverEffect is the preset the server renders: '' while the device
+	// does, or when the server does not offer that preset, and then the
+	// device renders it after all.
+	let renderOn = $state<EffectRenderer>('server');
 	const rendererPasses = $derived(
 		selectedEffect === 'anime4k-dog-x2' ? ANIME4K_DOG_X2 : [PASSTHROUGH_PASS]
 	);
@@ -127,7 +128,7 @@
 	async function applyEffectDefault(): Promise<void> {
 		if (!session.user || effectManual) return;
 		const policy = loadEffectsPolicy(session.user.id);
-		renderOn = policy.renderOn ?? 'client';
+		renderOn = policy.renderOn ?? 'server';
 		let libraries: Awaited<ReturnType<typeof api.libraries.list>> = [];
 		try {
 			libraries = await api.libraries.list();

@@ -51,13 +51,16 @@ import io.github.enrell.lain.ui.theme.LocalLain
 
 /** A key hint shown next to its action (AGENTS.md: every action has a key). */
 @Composable
-fun Kbd(key: String, modifier: Modifier = Modifier) {
+fun Kbd(key: String, modifier: Modifier = Modifier, color: Color? = null) {
     val l = LocalLain.current
+    // On a filled (accent) button the hint takes the button's own text colour:
+    // muted grey on the accent read as an empty pill.
+    val ink = color ?: l.muted
     Text(
         key,
-        style = l.label(l.muted),
+        style = l.label(ink),
         modifier = modifier
-            .border(1.dp, l.line, l.buttonShape)
+            .border(1.dp, if (color != null) ink.copy(alpha = 0.5f) else l.line, l.buttonShape)
             .padding(horizontal = 5.dp, vertical = 1.dp),
     )
 }
@@ -86,7 +89,7 @@ fun Action(text: String, key: String?, onClick: () -> Unit, modifier: Modifier =
         horizontalArrangement = Arrangement.spacedBy(l.sp(1)),
     ) {
         Text(text, style = MaterialTheme.typography.labelLarge, color = if (primary) l.onAccent else if (enabled) l.text else l.muted)
-        if (key != null) Kbd(key)
+        if (key != null) Kbd(key, color = if (primary) l.onAccent else null)
     }
 }
 

@@ -72,9 +72,11 @@ export function validateEffectsPolicy(value: unknown): EffectsPolicy | null {
 			maxHeight: rule.maxHeight as number | undefined
 		});
 	}
-	return policy.renderOn === 'server'
-		? { default: policy.default, rules, renderOn: 'server' }
-		: { default: policy.default, rules };
+	// Kept as chosen either way: absent now means the server (the default),
+	// so a choice of this device must be stored to hold.
+	return policy.renderOn === undefined
+		? { default: policy.default, rules }
+		: { default: policy.default, rules, renderOn: policy.renderOn };
 }
 
 /**
