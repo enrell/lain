@@ -1062,3 +1062,58 @@ fn a_webvtt_sidecar_drops_song_effects() {
         assert_eq!(super::clean_webvtt(&cue), cue);
     }
 }
+
+#[test]
+fn an_ass_extraction_lands_as_webvtt() {
+    // ffmpeg's raw extraction for an ASS stream is ASS; the WebVTT
+    // rendering has to replace it even when the cleaning pass changed
+    // nothing, or the "vtt" file a client downloads is ASS text and every
+    // WebVTT parser refuses it. Needs a real ffmpeg.
+    let ffmpeg = std::env::var("FFMPEG").unwrap_or_else(|_| "ffmpeg".into());
+    let Ok(probe) = std::process::Command::new(&ffmpeg).arg("-version").output() else { return };
+    if !probe.status.success() {
+        return;
+    }
+    let dir = lain_store::test_dir("ass-extraction");
+    std::fs::create_dir_all(&dir).unwrap();
+    let ass = dir.join("Show.ass");
+    std::fs::write(
+        &ass,
+        "[Script Info]\nScriptType: v4.00+\nPlayResX: 640\nPlayResY: 360\n\n[V4+ Styles]\n\
+         Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, \
+         Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, \
+         MarginR, MarginV, Encoding\n\
+         Style: Default,Arial,20,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,1,0,2,10,10,10,1\n\n\
+         [Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n\
+         Dialogue: 0,0:00:01.00,0:00:03.00,Default,,0,0,0,,Essa escola é enorme.\n",
+    )
+    .unwrap();
+    let src = dir.join("Show.mkv");
+    let mux = std::process::Command::new(&ffmpeg)
+        .args(["-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-f", "lavfi", "-i", "testsrc=duration=1:size=64x64:rate=1"])
+        .arg("-i")
+        .arg(&ass)
+        .args(["-map", "0:v", "-map", "1:s", "-c:v", "libx264", "-c:s", "ass"])
+        .arg(&src)
+        .output()
+        .unwrap();
+    assert!(mux.status.success(), "{}", String::from_utf8_lossy(&mux.stderr));
+    let stream = RawStream { index: 1, codec_type: "subtitle".into(), codec_name: "ass".into(), ..Default::default() };
+    let spec = super::SourceSpec {
+        path: src.to_string_lossy().into_owned(),
+        size: 1,
+        mtime_ns: 1,
+        profile: super::SUBTITLE_PROFILE.into(),
+        audio_stream: None,
+        subtitle_stream: Some(1),
+        start_sec: 0.0,
+        session: "test".into(),
+        settings: Default::default(),
+    };
+    let out = dir.join("out.vtt");
+    super::extract_subtitle(&spec, &stream, &out, "webvtt").unwrap();
+    let text = std::fs::read_to_string(&out).unwrap();
+    assert!(text.starts_with("WEBVTT"), "{}", &text[..text.len().min(120)]);
+    assert!(text.contains("Essa escola"), "{text}");
+    std::fs::remove_dir_all(&dir).ok();
+}

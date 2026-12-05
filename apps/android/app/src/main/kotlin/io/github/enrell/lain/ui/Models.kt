@@ -104,11 +104,18 @@ class PlayerModel(
                 val retune = audio != null && audioNeedsSession(first, audio, trackPrefs)
                 // A file kept on the device is never converted; otherwise the chosen quality from the same place.
                 val src = if ((quality.isNotEmpty() || retune || renderedEffect().isNotEmpty()) && first.kind != SourceKind.OFFLINE) {
-                    runCatching { core.playTranscoded(itemId, first.startSec, quality, null, audio, renderedEffect()) }.getOrNull()?.let {
-                        if (first.kind == SourceKind.HLS && first.session.isNotEmpty()) runCatching { core.stopTranscode(itemId, first.session) }
-                        _state.update { s -> s.copy(quality = quality) }
-                        it.copy(durationSec = it.durationSec ?: first.durationSec, subtitles = first.subtitles, audio = first.audio)
-                    } ?: first
+                    val wanted = renderedEffect()
+                    runCatching { core.playTranscoded(itemId, first.startSec, quality, null, audio, wanted) }
+                        .getOrNull()?.let {
+                            if (first.kind == SourceKind.HLS && first.session.isNotEmpty()) runCatching { core.stopTranscode(itemId, first.session) }
+                            _state.update { s -> s.copy(quality = quality) }
+                            it.copy(durationSec = it.durationSec ?: first.durationSec, subtitles = first.subtitles, audio = first.audio)
+                        } ?: run {
+                        // The enhanced session never started: the plain delivery
+                        // plays, but the note says the effect is missing and why,
+                        // or a server problem reads as no effect at all.
+                        first.copy(note = first.note + " · the effect session failed to start")
+                    }
                 } else first
                 _state.update { it.copy(loading = false, source = src, directFirst = src.kind == SourceKind.DIRECT) }
                 // Offered whatever the first delivery: a file played as it is can still be

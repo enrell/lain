@@ -59,7 +59,7 @@ const LEGACY_PROFILE: &str = "mp4-compat-v1";
 // v4: ASS is rendered by lain-subtitle, keeping the placement of signs
 // and titles as WebVTT cue settings instead of dropping them into the
 // bottom dialogue pile.
-const SUBTITLE_PROFILE: &str = "subs-vtt-v4";
+const SUBTITLE_PROFILE: &str = "subs-vtt-v5";
 const PROGRESSIVE_TIMEOUT: Duration = Duration::from_secs(3600);
 const SUBTITLE_TIMEOUT: Duration = Duration::from_secs(300);
 const MAX_QUEUE_CAPACITY: i64 = 64;
@@ -2396,7 +2396,10 @@ fn extract_subtitle(spec: &SourceSpec, s: &RawStream, out: &Path, format: &str) 
         // the Rust ASS path is already clean, but the same pass also drops
         // karaoke/drawing piles. Then move cues into the session's timeline.
         let clean = session_webvtt(&clean_webvtt(&rendered), spec.start_sec);
-        if clean != rendered && std::fs::write(&tmp, clean).is_err() {
+        // Always write: `tmp` still holds ffmpeg's raw extraction (the ASS
+        // source, for an ASS stream), and skipping the write when cleaning
+        // changed nothing renamed that source into place as a WebVTT file.
+        if std::fs::write(&tmp, clean.as_bytes()).is_err() {
             let _ = std::fs::remove_file(&tmp);
             return Err("could not write the subtitle file".into());
         }
