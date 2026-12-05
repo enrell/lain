@@ -211,7 +211,7 @@
     <string name="player_back">Back</string>
     <string name="player_quality">Quality</string>
     <string name="player_auto">Auto</string>
-    <string name="player_effects">Upscaling</string>
+    <string name="player_effects">Effects</string>
     <string name="player_effect_failed">Anime4K unavailable: %1$s</string>
     <string name="player_skip">Skip</string>
     <string name="player_skip_auto">Auto (%1$d s)</string>
@@ -260,7 +260,7 @@
     <string name="recent_searches">Recent</string>
     <string name="browse">Browse</string>
     <string name="player_audio">Audio</string>
-    <string name="player_playback">Playback</string>
+    <string name="player_playback">Playback settings</string>
     <string name="player_next">Next episode</string>
     <string name="player_next_in">Next episode in %1$d</string>
     <string name="player_cancel">Cancel</string>
@@ -285,9 +285,6 @@
     <string name="remove_download_q">Remove this download?</string>
     <string name="remove_download_body">The copy on this device is deleted. The title stays in your library.</string>
     <string name="download_queued_ep">%1$s · %2$s: downloading</string>
-    <string name="player_original">Original file</string>
-    <string name="player_converted">Converted · %1$s</string>
-    <string name="player_effects_hint">Anime4K sharpens drawn video. It uses more battery.</string>
     <plurals name="count_volumes">
         <item quantity="one">%1$d volume</item>
         <item quantity="other">%1$d volumes</item>
@@ -311,7 +308,6 @@
     <string name="genres_all_hint">Titles shown have every genre you pick.</string>
     <string name="unlock_short">Unlock</string>
     <string name="lock_short">Lock</string>
-    <string name="player_source">Source</string>
     <string name="continue_page_short">Continue · page %1$d</string>
     <string name="reader_rtl_note">Right to left: the next page is on the left</string>
     <string name="hero_continue_reading">Where you left off</string>
@@ -368,7 +364,7 @@
     <string name="player_orient_device">As the device is held</string>
     <string name="player_orient_landscape">Always sideways</string>
     <string name="player_orient_portrait">Always upright</string>
-    <string name="player_turn">Turn the picture</string>
+    <string name="player_turn">Turn (R)</string>
     <string name="player_turn_none">Not turned</string>
     <string name="player_turn_sideways">Turn the screen sideways</string>
     <string name="player_turn_upright">Turn the screen upright</string>
@@ -413,8 +409,23 @@
     <string name="mark_all_unread">Mark all unread</string>
     <string name="filter_any">Any</string>
     <string name="reader_way_down">Webtoon</string>
-    <string name="player_effect_renderer">Render effects</string>
+    <string name="player_effect_renderer">Render on</string>
     <string name="player_effect_device">This device</string>
-    <string name="player_effect_server">Server GPU</string>
+    <string name="player_effect_server">Server</string>
     <string name="player_effect_server_dropped">The server cannot render effects (%1$s): this device renders them.</string>
+    <!-- The player's settings panel, in the web player's words (player.settings.* in web/src/lib/i18n/messages/en.ts). -->
+    <string name="player_settings_close">Close settings</string>
+    <string name="player_track_default">Default</string>
+    <string name="player_subtitle_style">Subtitle style</string>
+    <string name="player_style_none">No background</string>
+    <string name="player_style_box">Black box</string>
+    <string name="player_subtitle_size">Subtitle size</string>
+    <string name="player_info">Playback information</string>
+    <string name="player_info_direct">Direct play</string>
+    <string name="player_info_offline">Offline copy</string>
+    <string name="player_info_effects">Video effects: %1$s</string>
+    <string name="player_info_effects_device">this device (Media3 shaders)</string>
+    <string name="player_info_effects_server">the server</string>
+    <string name="player_info_subtitles_burned">Subtitles: burned in</string>
+    <string name="player_info_subtitles_media3">Subtitles: Media3 renderer</string>
 </resources>

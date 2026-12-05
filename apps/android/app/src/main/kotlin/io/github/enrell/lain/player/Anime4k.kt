@@ -26,7 +26,7 @@ enum class VideoEffect(val id: String, val label: String) {
     Off("off", "Off"),
     ModeA("anime4k-a", "Anime4K Mode A"),
     ModeAA("anime4k-aa", "Anime4K Mode A+A"),
-    Lite("anime4k-lite", "Anime4K Lite"),
+    Lite("anime4k-lite", "Anime4K Lite (no upscale)"),
     DogX2("anime4k-dog-x2", "Anime4K DoG ×2");
 
     companion object {

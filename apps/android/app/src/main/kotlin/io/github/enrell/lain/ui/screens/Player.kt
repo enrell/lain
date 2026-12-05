@@ -432,6 +432,12 @@ fun PlayerScreen(
         }
     }
 
+    // Back and Escape close an open list or the settings before they leave the player,
+    // as the web player's Escape does.
+    androidx.activity.compose.BackHandler(enabled = ui.settings || ui.tracksPanel != 0) {
+        ui.settings = false
+        ui.tracksPanel = 0
+    }
     // The parts in the order they stack, the picture at the bottom.
     Box(
         Modifier
@@ -483,7 +489,12 @@ fun PlayerScreen(
                 if (model.switchAudio(stream, at)) ui.pendingSec = at
             }
         }
-        if (ui.settings) PlaybackPanel(ui, moves, model, state, player)
+        if (ui.settings) {
+            PlaybackPanel(ui, moves, model, state, player, tracksKey) { stream ->
+                val at = moves.nowSec()
+                if (model.switchAudio(stream, at)) ui.pendingSec = at
+            }
+        }
     }
 }
 
