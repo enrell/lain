@@ -265,6 +265,12 @@ impl EncodePlan {
                 super::hls::init_name(self.software_retry),
                 s("-hls_segment_filename"),
                 ff_path(&dir.join(format!("{prefix}seg%05d.m4s"))),
+                // No edit list: a stream that starts later (re-encoded audio
+                // beside video copied from its keyframe) says so in its own
+                // timestamps. Media3 and MSE ignore a two-entry edit list
+                // and played the audio early by the whole gap.
+                s("-hls_segment_options"),
+                s("use_editlist=0"),
             ]);
         }
         a.extend([s("-hls_flags"), s("independent_segments+temp_file")]);
@@ -514,6 +520,24 @@ mod tests {
         assert!(a.contains("-c:v libx264 -preset veryfast -crf 23 -pix_fmt yuv420p"), "{a}");
         assert!(a.contains("-c:a aac -b:a 160k -ac 2 -af volume=2.00 -threads 4 -max_muxing_queue_size 2048"), "{a}");
         assert!(a.ends_with("-movflags +faststart -f mp4 -y /c/out.mp4.tmp"), "{a}");
+    }
+
+    /// A copied video stream begins at its keyframe and a re-encoded audio
+    /// stream where the seek landed, later; ffmpeg wrote that gap only as an
+    /// empty edit, a two-entry edit list Media3 (and browsers' MSE) ignore,
+    /// so the audio played that much early: 274 ms measured on a session at
+    /// 37 s, seconds before keyframe seeks. Without an edit list the gap is
+    /// in the fragments' own timestamps, which every player reads.
+    #[test]
+    fn fmp4_segments_carry_no_edit_list() {
+        let mut p = plan();
+        p.delivery = "hls".into();
+        let a = p.ffmpeg_args(Path::new("/c/s/raw.m3u8"), Path::new(""), false).join(" ");
+        assert!(a.contains("-hls_segment_type fmp4") && a.contains("-hls_segment_options use_editlist=0"), "{a}");
+        // MPEG-TS has no edit lists, and its muxer would refuse the option.
+        p.settings.hls_segment_container = "mpegts".into();
+        let a = p.ffmpeg_args(Path::new("/c/s/raw.m3u8"), Path::new(""), false).join(" ");
+        assert!(a.contains("-hls_segment_type mpegts") && !a.contains("use_editlist"), "{a}");
     }
 
     #[test]
