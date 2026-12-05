@@ -974,10 +974,13 @@ fn subtitles(app: &App, w: &WReq, v: &Verified) -> Out {
         let Some(index) = raw.parse::<i64>().ok().filter(|n| *n >= 0) else {
             return session_required("stream must be a non-negative index");
         };
+        let start_sec =
+            w.req.query("start_sec").trim().parse::<f64>().ok().filter(|n| n.is_finite() && *n > 0.0).unwrap_or(0.0);
         let req = V3Request {
             action: transcode::ACTION_SUBTITLES.into(),
             file_path: it.file_path.clone(),
             subtitle_stream: Some(index),
+            start_sec,
             settings: settings(app),
             ..V3Request::default()
         };

@@ -47,12 +47,18 @@ fn label(language: &str, title: &str, extra: &str) -> String {
 
 /// Sidecars and the plan's convertible embedded tracks, as WebVTT URLs.
 /// A failure to list sidecars leaves them out (logged), never the play.
-async fn subtitles(c: &Client, item_id: &str, streams: &[MediaStream]) -> Vec<SubtitleTrack> {
+/// `url` of a subtitle in a session that starts at `start` seconds of the
+/// file: the server shifts the cues into the session's zero-based timeline.
+fn session_url(url: String, start: f64) -> String {
+    if start > 0.0 { format!("{url}&start_sec={start}") } else { url }
+}
+
+async fn subtitles_fn(c: &Client, item_id: &str, streams: &[MediaStream], start: f64) -> Vec<SubtitleTrack> {
     let mut out = Vec::new();
     match c.sidecars(item_id).await {
         Ok(list) => {
             for s in list {
-                let Ok(url) = c.sidecar_url(item_id, s.index) else { continue };
+                let Ok(url) = c.sidecar_url(item_id, s.index).map(|u| session_url(u, start)) else { continue };
                 let mut extra = s.format.to_ascii_uppercase();
                 if s.hi {
                     extra.push_str(" · SDH");
@@ -71,7 +77,7 @@ async fn subtitles(c: &Client, item_id: &str, streams: &[MediaStream]) -> Vec<Su
         Err(e) => eprintln!("lain-ffi: sidecars of {item_id}: {e}"),
     }
     for s in streams.iter().filter(|s| s.kind == "subtitle" && s.convertible) {
-        let Ok(url) = c.subtitles_url(item_id, s.index) else { continue };
+        let Ok(url) = c.subtitles_url(item_id, s.index).map(|u| session_url(u, start)) else { continue };
         out.push(SubtitleTrack {
             url,
             label: label(&s.language, &s.title, &s.codec.to_ascii_uppercase()),
@@ -193,7 +199,7 @@ pub(crate) async fn resolve(
         b.offline.touch(&server, &item_id)?;
         // Sidecars need the server; offline the file's own tracks remain.
         let subs = match c.health().await {
-            Ok(_) => subtitles(c, &item_id, &[]).await,
+            Ok(_) => subtitles_fn(c, &item_id, &[], 0.0).await,
             Err(_) => Vec::new(),
         };
         return Ok(PlaySource {
@@ -214,10 +220,10 @@ pub(crate) async fn resolve(
         let detail = if plan.reason.is_empty() { format!("not playable ({})", plan.mode) } else { plan.reason };
         return Err(LainError::Unplayable { detail });
     }
-    let subs = subtitles(c, &item_id, &plan.streams).await;
     let audio = audio_tracks(&plan.streams);
     let duration = plan.duration_sec.or(known);
     if plan.mode == "transcode" {
+        let subs = subtitles_fn(c, &item_id, &plan.streams, start).await;
         let audio_stream = audio_in(&plan.streams, &audio_language);
         let session = hls(c, &item_id, selection(start, "", None, audio_stream, "")).await?;
         let note = if plan.profile.is_empty() {
@@ -238,6 +244,7 @@ pub(crate) async fn resolve(
             audio_stream,
         });
     }
+    let subs = subtitles_fn(c, &item_id, &plan.streams, 0.0).await;
     // The file holds every audio stream: the player switches by itself.
     Ok(PlaySource {
         kind: SourceKind::Direct,
@@ -316,6 +323,13 @@ impl LainCore {
             let start = start_sec.max(0.);
             let session =
                 hls(c, &item_id, selection(start, &quality, burn_stream, audio_stream, &video_effect)).await?;
+            let (mut subtitles, mut audio) = (Vec::new(), Vec::new());
+            if burn_stream.is_none() {
+                if let Ok(plan) = c.playback_plan_for(&item_id, CLIENT, None).await {
+                    subtitles = subtitles_fn(c, &item_id, &plan.streams, start).await;
+                    audio = audio_tracks(&plan.streams);
+                }
+            }
             let mut note = String::from("transcode · HLS");
             if !quality.is_empty() {
                 note.push_str(" · ");
@@ -335,9 +349,9 @@ impl LainCore {
                 start_sec: start,
                 offset_sec: start,
                 duration_sec: None,
-                subtitles: Vec::new(),
+                subtitles,
                 session,
-                audio: Vec::new(),
+                audio,
                 audio_stream,
             })
         })

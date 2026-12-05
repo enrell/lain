@@ -212,8 +212,6 @@ class PlayerModel(
                         loading = false,
                         source = src.copy(
                             durationSec = src.durationSec ?: previous?.durationSec,
-                            subtitles = if (burnStream == null) previous?.subtitles.orEmpty() else emptyList(),
-                            audio = previous?.audio.orEmpty(),
                         ),
                     )
                 }
