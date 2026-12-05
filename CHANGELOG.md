@@ -3,7 +3,15 @@
 All notable changes to the Lain media server are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
-## [Unreleased]
+## [0.4.1] - 2026-12-05
+
+### Changed
+- **Android player settings match the web player's**: the same order,
+  names and shape — a name beside a select-style box that opens its list
+  — with Audio, Subtitles, Subtitle style and Subtitle size in the panel
+  (style and size apply at once), the folded Playback information at the
+  end, and no heading on a phone. Back and Escape close the panel before
+  they leave the player.
 
 ### Fixed
 - **Embedded subtitles that never loaded**: a player that gave up waiting
