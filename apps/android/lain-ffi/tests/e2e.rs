@@ -658,7 +658,12 @@ async fn the_admin_dashboard_runs_the_server() {
         LainError::Api { status: 400, .. }
     ));
 
-    assert!(core.admin_sessions().await.unwrap().is_empty());
+    // No session runs; a host without ffmpeg (CI's Android job) has no transcoder at all and says so.
+    match core.admin_sessions().await {
+        Ok(sessions) => assert!(sessions.is_empty(), "{sessions:?}"),
+        Err(LainError::Api { status: 503, .. }) => {}
+        Err(e) => panic!("sessions: {e:?}"),
+    }
 
     // Accounts: bob's off, back on, then a manager.
     let bob = core.admin_users().await.unwrap().into_iter().find(|u| u.username == "bob").unwrap();
