@@ -781,6 +781,10 @@
 				releaseTranscode(status.session, viewer);
 				return;
 			}
+			// A session that copies the video begins at the keyframe before the
+			// asked start, and says where: the clock and the subtitle shift count
+			// from there, or they ran seconds ahead of the picture.
+			if (status.start_sec !== undefined) baseOffset = status.start_sec;
 			// The server answers a request it cannot honour with the plain
 			// session and the reason; say it instead of showing nothing.
 			if (serverEffect && !(status.reasons ?? []).some((reason) => reason.startsWith('video effect'))) {
@@ -815,7 +819,9 @@
 				const laneViewer = newViewerId();
 				try {
 					const lane = await api.playback.startTranscode(item.id, { ...body, video_effect: undefined, viewer: laneViewer });
-					if (destroyed || controller.signal.aborted) {
+					// The lane must share the effect session's timeline: a copy that
+					// begins at an earlier keyframe would move the picture at the swap.
+					if (destroyed || controller.signal.aborted || (lane.start_sec ?? baseOffset) !== baseOffset) {
 						releaseTranscode(lane.session, laneViewer);
 					} else {
 						fastLane = lane.session;

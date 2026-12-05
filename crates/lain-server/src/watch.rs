@@ -989,7 +989,12 @@ fn subtitles(app: &App, w: &WReq, v: &Verified) -> Out {
                     vtt(&s.subtitle_path)
                 } else {
                     match std::fs::read_to_string(&s.subtitle_path) {
-                        Ok(text) => Reply::bytes(200, "text/vtt; charset=utf-8", transcode::session_webvtt(&text, start_sec).into_bytes()).into(),
+                        Ok(text) => Reply::bytes(
+                            200,
+                            "text/vtt; charset=utf-8",
+                            transcode::session_webvtt(&text, start_sec).into_bytes(),
+                        )
+                        .into(),
                         Err(_) => Reply::err(404, "file unavailable").into(),
                     }
                 }

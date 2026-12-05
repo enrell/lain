@@ -277,6 +277,13 @@ pub struct TranscodeStatus {
     pub progress: f64,
     #[serde(default, skip_serializing_if = "is_false")]
     pub has_subtitle: bool,
+    /// Where in the source the session's timeline begins, in seconds,
+    /// when that is not the `start_sec` it was asked for: a copied video
+    /// stream can only start at a keyframe, so the session begins at the
+    /// one at or before the asked time. Positions and subtitle shifts
+    /// count from this; absent, from the asked `start_sec`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub start_sec: Option<f64>,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub error_code: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]

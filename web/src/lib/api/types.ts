@@ -209,6 +209,10 @@ export interface TranscodeStatus {
 	/** Owning account, present only in the admin session list. */
 	user_id?: string;
 	has_subtitle?: boolean;
+	/** Where in the source the session's timeline begins, when not where it
+	 * was asked to: a copied video stream starts at the keyframe at or before
+	 * the asked start_sec. The clock and subtitle shifts count from it. */
+	start_sec?: number;
 	/** Pipeline facts (D-042): encoder actually used, hardware backend,
 	 * software-fallback note and why the transcode is needed. */
 	encoder?: string;

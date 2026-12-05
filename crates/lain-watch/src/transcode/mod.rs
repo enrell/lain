@@ -187,6 +187,9 @@ pub struct V3Status {
     pub started_at: i64,
     pub finished_at: i64,
     pub progress: f64,
+    /// The session's real start when a keyframe moved it (see
+    /// [`TranscodeStatus::start_sec`]).
+    pub start_sec: Option<f64>,
 }
 
 impl V3Status {
@@ -219,6 +222,7 @@ impl V3Status {
             output_bitrate_kbps: self.output_bitrate_kbps,
             progress: self.progress,
             has_subtitle: !self.subtitle_path.is_empty(),
+            start_sec: self.start_sec,
             error_code: self.error_code.clone(),
             error: self.error.clone(),
             queued_at: self.queued_at,
@@ -352,6 +356,8 @@ struct CacheEntry {
     video_direct: bool,
     #[serde(default)]
     audio_direct: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    start_sec: Option<f64>,
 }
 
 /// One session's artifact locations.
@@ -482,6 +488,24 @@ struct State {
     /// viewer joining as the last one left) writes the same paths, so
     /// its run waits for both (`Transcoder::settle`).
     busy: HashMap<String, u32>,
+    /// Subtitle extractions under way, by cache key. A second request
+    /// for the same stream waits for the first rather than running
+    /// ffmpeg again into the same file ([`Transcoder::subtitles_v3`]).
+    extracting: HashSet<String>,
+}
+
+/// Holds one key in [`State::extracting`]; dropping it, on success,
+/// failure or panic, lets the requests waiting on that key go on.
+struct Extracting<'a> {
+    t: &'a Transcoder,
+    key: String,
+}
+
+impl Drop for Extracting<'_> {
+    fn drop(&mut self) {
+        self.t.lock().extracting.remove(&self.key);
+        self.t.inner.cv.notify_all();
+    }
 }
 
 impl State {
@@ -510,6 +534,7 @@ type ProbeFn = Arc<dyn Fn(&Path) -> Result<RawReport, String> + Send + Sync>;
 type CapsFn = Arc<dyn Fn(&TranscodeSettings) -> Capabilities + Send + Sync>;
 type RunFn = Arc<dyn Fn(&RunCtx) -> Result<(), String> + Send + Sync>;
 type ClockFn = Arc<dyn Fn() -> i64 + Send + Sync>;
+type KeyframeFn = Arc<dyn Fn(&Path, i64, f64) -> Option<f64> + Send + Sync>;
 type ChangeFn = Box<dyn Fn(&V3Status) + Send + Sync>;
 /// A job taken out of the map: its ffmpeg, its artifacts, its last status.
 type Taken = (Option<process::Handle>, Paths, V3Status);
@@ -523,6 +548,9 @@ pub struct Hooks {
     pub caps: Option<CapsFn>,
     pub run: Option<RunFn>,
     pub clock: Option<ClockFn>,
+    /// Stands in for the keyframe lookup of a copied stream's seek
+    /// (path, stream index, asked start).
+    pub keyframe: Option<KeyframeFn>,
 }
 
 struct Inner {
@@ -713,6 +741,7 @@ impl Transcoder {
                     next_gen: 1,
                     ffmpeg: "ffmpeg".into(),
                     busy: HashMap::new(),
+                    extracting: HashSet::new(),
                 }),
                 cv: Condvar::new(),
                 playlist_io: Mutex::new(()),
@@ -991,6 +1020,15 @@ impl Transcoder {
     /// The settings UI's report (D-031: probing is visible).
     pub fn probe(&self, s: &TranscodeSettings) -> lain_api::TranscodeCapabilities {
         policy::report(&self.capabilities(&st::normalize(s)))
+    }
+
+    /// The keyframe of video stream `index` at or before `start`; `None`
+    /// when it cannot be read (the session then keeps the asked start).
+    fn keyframe_before(&self, s: &TranscodeSettings, path: &str, index: i64, start: f64) -> Option<f64> {
+        match &self.inner.hooks.keyframe {
+            Some(f) => f(Path::new(path), index, start),
+            None => keyframe_before(lain_probe::binary(&s.ffprobe_path), path, index, start),
+        }
     }
 
     fn probe_report(&self, s: &TranscodeSettings, path: &str) -> Result<RawReport, String> {
@@ -1274,10 +1312,24 @@ impl Transcoder {
         spec.profile = SUBTITLE_PROFILE.into();
         spec.subtitle_stream = Some(index);
         spec.session = session_key(&spec);
-        if let Some(e) = self.ready_entry(&spec) {
-            self.touch(&e);
-            return Ok(self.status_from_entry(&e));
-        }
+        // Reading a whole source can outlast a player's patience, and the
+        // player asks again: the request that finds the key free extracts,
+        // the others wait for it and take the cached result.
+        let _extracting = loop {
+            if let Some(e) = self.ready_entry(&spec) {
+                self.touch(&e);
+                return Ok(self.status_from_entry(&e));
+            }
+            let mut g = self.lock();
+            if g.extracting.insert(spec.session.clone()) {
+                break Extracting { t: self, key: spec.session.clone() };
+            }
+            while g.extracting.contains(&spec.session) {
+                g = self.inner.cv.wait(g).unwrap_or_else(|e| e.into_inner());
+            }
+            // The other request is done: its result is cached, or it failed
+            // and this one tries in its turn.
+        };
         let report =
             self.probe_report(&settings, &spec.path).map_err(|_| unavailable("ffprobe could not read the source"))?;
         let Some(sel) = report.streams.iter().find(|s| s.index == index && s.codec_type == "subtitle").cloned() else {
@@ -1341,7 +1393,18 @@ impl Transcoder {
         let report =
             self.probe_report(settings, &spec.path).map_err(|_| unavailable("ffprobe could not read the source"))?;
         let caps = self.capabilities(settings);
-        let plan = plan_v3(spec, req, &caps, &report)?;
+        let mut plan = plan_v3(spec, req, &caps, &report)?;
+        // A copied video stream starts at the keyframe at or before the
+        // asked time: ffmpeg begins there whatever `-ss` says, and the
+        // session's zero is that keyframe. Say so, or subtitles shifted by
+        // the asked start and the client's clock run seconds ahead of the
+        // picture.
+        if plan.copy_video
+            && spec.start_sec > 0.0
+            && let Some(k) = self.keyframe_before(settings, &spec.path, plan.video.index, spec.start_sec)
+        {
+            plan.start_at_keyframe(k);
+        }
         let mut g = self.lock();
         if g.closed {
             return Err(unavailable("transcoder stopped"));
@@ -1371,7 +1434,7 @@ impl Transcoder {
         let now = self.now();
         let epoch = g.next_gen;
         g.next_gen += 1;
-        let mut j = Job::new(epoch, spec.clone(), now);
+        let mut j = Job::new(epoch, SourceSpec { start_sec: plan.spec.start_sec, ..spec.clone() }, now);
         j.v3 = true;
         j.delivery = plan.delivery.clone();
         j.settings = settings.clone();
@@ -1410,6 +1473,7 @@ impl Transcoder {
             bitrate_kbps: plan.map(|p| p.max_bitrate_kbps).unwrap_or(0),
             video_direct: plan.is_some_and(|p| p.copy_video),
             audio_direct: plan.is_some_and(|p| p.copy_audio),
+            start_sec: plan.and_then(|p| p.moved_start),
             error_code: j.err_code.clone(),
             error: j.err_msg.clone(),
             user_id: j.user_id.clone(),
@@ -1461,6 +1525,7 @@ impl Transcoder {
             bitrate_kbps: e.bitrate_kbps,
             video_direct: e.video_direct,
             audio_direct: e.audio_direct,
+            start_sec: e.start_sec,
             finished_at: e.created_at,
             ..V3Status::default()
         };
@@ -1911,6 +1976,7 @@ impl Transcoder {
             bitrate_kbps: p.max_bitrate_kbps,
             video_direct: p.copy_video,
             audio_direct: p.copy_audio,
+            start_sec: p.moved_start,
         };
         write_json_atomic(&self.meta_path(session), &e).map_err(|e| Fail::Plain(e.to_string()))
     }
@@ -2359,6 +2425,44 @@ fn ensure_parent(p: &Path) -> Result<(), Fail> {
         lain_store::ensure_private_dir(d).map_err(|e| Fail::Plain(e.to_string()))?;
     }
     Ok(())
+}
+
+/// How far back from the asked start a keyframe is looked for: past any
+/// GOP an encoder writes for video meant to be seeked.
+const KEYFRAME_LOOKBACK_SEC: f64 = 60.0;
+const KEYFRAME_TIMEOUT: Duration = Duration::from_secs(15);
+
+/// The keyframe of stream `index` at or before `start`, read from the
+/// packet index (`-read_intervals` seeks; nothing is decoded).
+fn keyframe_before(ffprobe: &str, path: &str, index: i64, start: f64) -> Option<f64> {
+    let from = (start - KEYFRAME_LOOKBACK_SEC).max(0.0);
+    let mut cmd = Command::new(ffprobe);
+    cmd.args(["-v", "error", "-select_streams", &index.to_string()]);
+    cmd.args(["-read_intervals", &format!("{from:.3}%{:.3}", start + 0.001)]);
+    cmd.args(["-show_entries", "packet=pts_time,flags", "-of", "csv=p=0"]).arg(path);
+    match exec::run(cmd, None, KEYFRAME_TIMEOUT) {
+        Ok(out) if out.status.success() => last_keyframe(&String::from_utf8_lossy(&out.stdout), start),
+        Ok(out) => {
+            tracing::warn!(err = %out.describe(), "keyframe lookup failed; the session keeps the asked start");
+            None
+        }
+        Err(e) => {
+            tracing::warn!(err = %e, "keyframe lookup failed; the session keeps the asked start");
+            None
+        }
+    }
+}
+
+/// The latest keyframe at or before `start` in ffprobe's
+/// `pts_time,flags` lines (`K` in flags marks one).
+fn last_keyframe(csv: &str, start: f64) -> Option<f64> {
+    csv.lines()
+        .filter_map(|l| {
+            let (pts, flags) = l.trim().split_once(',')?;
+            let t = pts.parse::<f64>().ok().filter(|t| t.is_finite())?;
+            (flags.contains('K') && t <= start + 0.0005).then_some(t)
+        })
+        .fold(None, |best: Option<f64>, t| Some(best.map_or(t, |b| b.max(t))))
 }
 
 /// Converts one subtitle stream to a standalone file (`webvtt` sidecar

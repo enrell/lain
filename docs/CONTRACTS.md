@@ -589,7 +589,14 @@ on-demand subtitle extraction produces (see below).
 `start_sec` begins a session at a source position (a resume or a seek):
 ffmpeg seeks the input (`-ss`) and the produced timeline starts at zero,
 so a client maps its clock by adding `start_sec` back. It is part of the
-session identity, so a different start is a different session.
+session identity, so a different start is a different session. A
+session that copies the video stream cannot begin between keyframes:
+the server starts it at the keyframe at or before `start_sec` (read from
+the packet index with ffprobe) and the status carries that time as
+`start_sec`, present only when it differs from the asked one. A client
+adds the status's `start_sec`, when present, instead of its own, and
+asks for subtitles shifted by it (`?start_sec=`); its resume point is
+then a seek inside the session.
 Mid-session seeking is not a session option: seeking backwards past the
 session start needs a new session (the player rebuilds one on a track or
 quality change).
